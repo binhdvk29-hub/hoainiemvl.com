@@ -1,4 +1,4 @@
-﻿package com.example.webview
+package com.example.webview
 
 import android.os.Handler
 import android.os.Looper
@@ -99,11 +99,9 @@ data class AutoConfig(
     val thapMainSkill: String = "",
     val qht: Boolean = false,
     val qhtMua: Boolean = false,
-    val tbkTinVat: Boolean = false,
     val bangLbdt: Boolean = false,
     val bangPd: Boolean = false,
-    val doiNguyenLieu: Set<String> = emptySet(),
-    val tbk: Boolean = false
+    val doiNguyenLieu: Set<String> = emptySet()
 ) {
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -134,10 +132,8 @@ data class AutoConfig(
         o.put("thapMainSkill", normalizeMainSkillId(thapMainSkill))
         o.put("qht", qht)
         o.put("qhtMua", qhtMua)
-        o.put("tbkTinVat", tbkTinVat)
         o.put("bangLbdt", bangLbdt)
         o.put("bangPd", bangPd)
-        o.put("tbk", tbk)
 
         val arr = org.json.JSONArray()
         doiNguyenLieu.forEach { arr.put(it) }
@@ -390,19 +386,9 @@ data class AutoConfig(
                 }
             }
 
-            val hasTbkKey = o.has("tbk")
-            val parsedTbk = if (hasTbkKey) {
-                o.optBoolean("tbk", DEF.tbk)
-            } else {
-                o.optBoolean("thap", false) || o.optBoolean("thapNeDon", false)
-            }
             val parsedAfterFarm = o.optBoolean("afterDailyFarm", DEF.afterDailyFarm)
-            val parsedThap = if (hasTbkKey) {
-                o.optBoolean("thap", DEF.thap) && !parsedAfterFarm
-            } else {
-                false
-            }
-            val parsedThapNeDon = if (hasTbkKey) o.optBoolean("thapNeDon", DEF.thapNeDon) else false
+            val parsedThap = o.optBoolean("thap", DEF.thap) && !parsedAfterFarm
+            val parsedThapNeDon = o.optBoolean("thapNeDon", DEF.thapNeDon)
             val parsedAfterEnabled = if (o.has("afterDailyEnabled")) {
                 o.optBoolean("afterDailyEnabled", DEF.afterDailyEnabled)
             } else {
@@ -437,11 +423,9 @@ data class AutoConfig(
                 thapMainSkill = normalizeMainSkillId(o.optString("thapMainSkill", DEF.thapMainSkill)),
                 qht = o.optBoolean("qht", DEF.qht),
                 qhtMua = o.optBoolean("qhtMua", DEF.qhtMua),
-                tbkTinVat = o.optBoolean("tbkTinVat", DEF.tbkTinVat),
                 bangLbdt = o.optBoolean("bangLbdt", DEF.bangLbdt),
                 bangPd = o.optBoolean("bangPd", DEF.bangPd),
-                doiNguyenLieu = nguyenLieuSet,
-                tbk = parsedTbk
+                doiNguyenLieu = nguyenLieuSet
             )
         }
 
@@ -980,7 +964,7 @@ class GameAutoPilot(
 
   var DEF = { on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, lbMua: 0,
     knbMua: 0, knbGiu: 0, qua: true, evHb: false, evDhb: false, khan: true, ttl: true,
-    ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', tbk: false, thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false };
+    ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false };
 
   var A = {
     cfg: Object.assign({}, DEF, CFG0 || {}),
@@ -1273,16 +1257,8 @@ class GameAutoPilot(
       A.cfg = Object.assign({}, DEF, c || {});
       A.cfg.afterDailyEnabled = !!A.cfg.afterDailyEnabled;
       A.cfg.afterDailyFarm = !!A.cfg.afterDailyFarm;
-      var __hasTbkKey = !!(c && Object.prototype.hasOwnProperty.call(c, 'tbk'));
-      if (__hasTbkKey) {
-        A.cfg.tbk = !!c.tbk;
-        A.cfg.thap = !!(A.cfg.thap && !A.cfg.afterDailyFarm);
-        A.cfg.thapNeDon = !!A.cfg.thapNeDon;
-      } else {
-        A.cfg.tbk = !!(A.cfg.thap || A.cfg.thapNeDon);
-        A.cfg.thap = false;
-        A.cfg.thapNeDon = false;
-      }
+      A.cfg.thap = !!(A.cfg.thap && !A.cfg.afterDailyFarm);
+      A.cfg.thapNeDon = !!A.cfg.thapNeDon;
       var __newTowerCfgSig = String(A.cfg.thapMainSkill || '') + '|' + String(A.cfg.thapNeDonStyle || '') + '|' + String(A.cfg.thapAfterMode || '');
       if (__newTowerCfgSig !== __prevTowerCfgSig) {
         A._autoTowerProfile = null;
@@ -1299,7 +1275,6 @@ class GameAutoPilot(
         A.forceMapSwitchUntil = Date.now() + 25000;
         A.immediate = true;
       }
-      A.cfg.tbkTinVat = !!A.cfg.tbkTinVat;
       A.cfg.bangLbdt = !!A.cfg.bangLbdt;
       A.cfg.bangPd = !!A.cfg.bangPd;
       if (JSON.stringify(A.cfg.doiNguyenLieu || []) !== __prevEvJson) dayClear('evAllDone');
@@ -1314,13 +1289,8 @@ class GameAutoPilot(
       delete A.cool.knb;
       delete A.cool.theGd;
       delete A.cool.evHongBao;
-      delete A.cool.tbk_tinvat;
-      delete A.cool.tbk_use_tinvat;
-      delete A.cool.tbk_enter;
+      delete A.cool.bang_shop;
       A._lastDailyScanSig = '';
-      A.tbkStatus = null;
-      A.tbkProbedAt = 0;
-      delete A.cool.tbk_probe;
       delete A.cool.pb_probe;
       if (A.cfg.st && !prevSt) dayClear('stx');
       if (A.cfg.dt && !prevDt) delete A.cool.dt_stall_skip;
@@ -1348,15 +1318,12 @@ class GameAutoPilot(
       A.saveTriggeredAt = nowCfg;
       A.saveGraceUntil = nowCfg + 18000;
       A.cfgSeq = (A.cfgSeq | 0) + 1;
-      note('[Auto ' + VER + '] Luu & quet ngay (ChiLT=' + (A.cfg.thapNeDon ? A.cfg.thapAfterMode : 'Tat') + ', TBK=' + (A.cfg.tbk ? 'Bat' : 'Tat') + ', bangTV=' + (A.cfg.tbkTinVat ? 1 : 0) + ', LB=' + (A.cfg.bangLbdt ? 1 : 0) + ', PD=' + (A.cfg.bangPd ? 1 : 0) + ', SauHD=' + (!A.cfg.afterDailyEnabled ? 'Tat' : ((A.cfg.thap && !A.cfg.afterDailyFarm) ? ('LT:' + A.cfg.thapAfterMode) : ('LC:' + (A.cfg.farmMap || '1')))) + ', QHT=' + (A.cfg.qht ? 1 : 0) + ')');
+      note('[Auto ' + VER + '] Luu & quet ngay (ChiLT=' + (A.cfg.thapNeDon ? A.cfg.thapAfterMode : 'Tat') + ', LB=' + (A.cfg.bangLbdt ? 1 : 0) + ', PD=' + (A.cfg.bangPd ? 1 : 0) + ', SauHD=' + (!A.cfg.afterDailyEnabled ? 'Tat' : ((A.cfg.thap && !A.cfg.afterDailyFarm) ? ('LT:' + A.cfg.thapAfterMode) : ('LC:' + (A.cfg.farmMap || '1')))) + ', QHT=' + (A.cfg.qht ? 1 : 0) + ')');
       A.cool = {};
       A.lastMapSelected = '';
       A.pbOut = 0;
-      A.tbkFailCount = 0;
-      delete A.cool.tbk_tinvat;
-      delete A.cool.tbk_use_tinvat;
+      delete A.cool.bang_shop;
       delete A.cool.evHongBao;
-      delete A.cool.tbk_enter;
       A.koWaitingRecovery = false;
       if (A.cfg.afterDailyFarm || (A.cfg.afterDailyEnabled && !A.cfg.thap)) {
         A.forceMapSwitchUntil = nowCfg + 25000;
@@ -1370,7 +1337,7 @@ class GameAutoPilot(
       if (!prevTgd && A.cfg.theGiaoDich) {
         delete A.cool.theGd;
       }
-      var checkKeys = ['dt', 'ldtMua', 'pd', 'st', 'pb', 'tbk', 'afterDailyEnabled', 'afterDailyFarm', 'thap', 'thapNeDon', 'qua', 'khan', 'ttl', 'tt2', 'qht', 'theGiaoDich'];
+      var checkKeys = ['dt', 'ldtMua', 'pd', 'st', 'pb', 'afterDailyEnabled', 'afterDailyFarm', 'thap', 'thapNeDon', 'qua', 'khan', 'ttl', 'tt2', 'qht', 'theGiaoDich'];
       for (var ck = 0; ck < checkKeys.length; ck++) {
         var kName = checkKeys[ck];
         if (A.cfg[kName] && A.checkedQueue.indexOf(kName) < 0) {
@@ -1402,11 +1369,9 @@ class GameAutoPilot(
         localStorage.removeItem(keyName);
       }
       A.pbOut = 0;
-      A.tbkFailCount = 0;
-      delete A.cool.tbk_tinvat;
-      delete A.cool.tbk_use_tinvat;
+      delete A.cool.bang_shop;
       delete A.cool.evHongBao;
-      delete A.cool.tbk_enter; A.pbSeen = 0; A.gate = 0; A.cool = {};
+      A.pbSeen = 0; A.gate = 0; A.cool = {};
       try { if (typeof towerLockSet === 'function') towerLockSet(false); } catch (eTl0) {}
       try { if (typeof bossHkPrevSet === 'function') bossHkPrevSet(null); } catch (eBh0) {}
       try { if (typeof prevSet === 'function') prevSet(null); } catch (ePr0) {}
@@ -1851,7 +1816,7 @@ class GameAutoPilot(
         try { tx = noAccent(el.textContent || ''); } catch (eTx) {}
         if (tx.length >= 10 && tx.length <= 2600) {
           if (tx.indexOf('dung 1') >= 0 || tx.indexOf('dung het') >= 0 || tx.indexOf('mo rong') >= 0 ||
-              tx.indexOf('ng.luong') >= 0 || tx.indexOf('knb khoa') >= 0 || tx.indexOf('tin vat thien bao kho') >= 0 ||
+              tx.indexOf('ng.luong') >= 0 || tx.indexOf('knb khoa') >= 0 ||
               tx.indexOf('cua hang') >= 0 || tx.indexOf('huy theo doi') >= 0 || tx.indexOf('que hoa tuu') >= 0) {
             return true;
           }
@@ -2111,16 +2076,6 @@ class GameAutoPilot(
   var MODE_VI = { farm: 'Luyện Công', dg: 'Phó Bản', tower: 'Leo Tháp', quest: 'Nhiệm Vụ' };
   var pbXong = function () { return dayGet('pbx') > 0; };
   var stXong = function () { return dayGet('stx') > 0; };
-  var tbkXong = function () { return dayGet('tbkx2') > 0; };
-  var tbkClearXong = function () {
-    try {
-      var who = dayWho();
-      localStorage.removeItem('vlm_auto_' + (who ? who + '_' : '') + 'tbkx');
-      localStorage.removeItem('vlm_auto_tbkx');
-      localStorage.removeItem('vlm_auto_' + (who ? who + '_' : '') + 'tbkx2');
-      localStorage.removeItem('vlm_auto_tbkx2');
-    } catch (e) {}
-  };
 
   async function api(act, arg, ms) {
     var runOne = async function () {
@@ -2174,7 +2129,6 @@ class GameAutoPilot(
       }
       if (txt.indexOf('nhiem vu') >= 0 || txt.indexOf('da tau') >= 0) return 'quest';
       if (txt.indexOf('pho ban') >= 0) return 'dg';
-      if (txt.indexOf('thien bao kho') >= 0 || txt.indexOf('bao kho') >= 0) return 'tbk';
       if (txt.indexOf('leo thap') >= 0) return 'tower';
       if (txt.indexOf('luyen cong') >= 0) return 'farm';
     } catch (eM) {}
@@ -2219,7 +2173,7 @@ class GameAutoPilot(
     return fb;
   }
 
-  async function troThu(I) {
+  async function troThu(I) {
     if (A.cfg.thapNeDon) return;
     var dt = I.dt || {};
     var can = (A.cfg.dt && (!dt.auto || !I.autoLdt)) || (A.cfg.st && !I.autoSt);
@@ -2490,7 +2444,6 @@ class GameAutoPilot(
     if (kind === 'ttl') return rtNA.indexOf('tien thao lo') >= 0 && rtNA.indexOf('dac biet') < 0;
     if (kind === 'tt2') return rtNA.indexOf('tien thao lo dac biet') >= 0 || (rtNA.indexOf('tien thao') >= 0 && rtNA.indexOf('dac biet') >= 0);
     if (kind === 'qht') return rtNA.indexOf('que hoa tuu') >= 0 || rtNA.indexOf('que hoa') >= 0 || rtNA.indexOf('quehoa') >= 0;
-    if (kind === 'tbktv') return rtNA.indexOf('tin vat thien bao kho') >= 0 || (rtNA.indexOf('tin vat') >= 0 && rtNA.indexOf('bao kho') >= 0);
     return false;
   }
 
@@ -2893,7 +2846,7 @@ class GameAutoPilot(
       var txt = cleanUiLabel(sc.textContent || '');
       if (!txt || txt.length < 6) continue;
       if (txt.indexOf('dung 1') >= 0 || txt.indexOf('dung het') >= 0 || txt.indexOf('tach ra') >= 0 ||
-          txt.indexOf('que hoa') >= 0 || txt.indexOf('tien thao') >= 0 || txt.indexOf('tin vat') >= 0 ||
+          txt.indexOf('que hoa') >= 0 || txt.indexOf('tien thao') >= 0 ||
           txt.indexOf('su dung') >= 0 || txt.indexOf('gia ky tran cac') >= 0) {
         return sc;
       }
@@ -3693,7 +3646,7 @@ class GameAutoPilot(
     return 0;
   }
 
-  async function daTau(I) {
+  async function daTau(I) {
     if (A.cfg.thapNeDon) return;
     if ((I.lvl | 0) < 20) return;
     if ((I.ldtMax | 0) > 0 && (I.ldtMua | 0) >= (I.ldtMax | 0)) {
@@ -3777,7 +3730,7 @@ class GameAutoPilot(
     var canChay = function () {
       if (!A.cfg.on || !ranh()) return false;
       if (A.st && (A.st.o !== 'game' || Date.now() - A.stT >= 90000)) return false;
-      if (A.st && ['phoban', 'bosstuan', 'thap', 'tbk', 'baokho'].indexOf(A.st.noi) >= 0) return false;
+      if (A.st && ['phoban', 'bosstuan', 'thap'].indexOf(A.st.noi) >= 0) return false;
       if (I.dg || I.tower || I.sat || I.dead) return false;
       return true;
     };
@@ -5447,203 +5400,6 @@ class GameAutoPilot(
     return false;
   }
 
-  function parseTbkDetailPanel(rootEl) {
-    var res = {
-      found: false,
-      usedMin: -1,
-      maxMin: -1,
-      barFull: false,
-      btnCanEnter: false,
-      btnExhausted: false,
-      enterBtn: null,
-      tvCount: -1,
-      tvUsedToday: false,
-      exhausted: false,
-      summary: ''
-    };
-    if (!rootEl) return res;
-    try {
-      var rawAll = String(rootEl.textContent || '');
-      var naAll = noAccent(rawAll).replace(/\s+/g, ' ').trim();
-      if (naAll.indexOf('thien bao kho') < 0) return res;
-
-      // 1. Doc dau hieu doc quyen Loai 2 (TBK theo phut: xx/60 phut, xx/120 phut)
-      var mMin = /hom\s*nay\s*:?\s*(\d+)\s*\/\s*(60|120)\s*phut/i.exec(naAll);
-      if (!mMin) mMin = /(\d+)\s*\/\s*(60|120)\s*phut/i.exec(naAll);
-      if (!mMin) mMin = /hom\s*nay\s*:?\s*(\d+)\s*\/\s*(\d+)\s*phut/i.exec(naAll);
-      if (mMin) {
-        var uVal = Number(mMin[1]);
-        var mVal = Number(mMin[2]);
-        if (mVal >= 30) {
-          res.usedMin = uVal;
-          res.maxMin = mVal;
-        }
-      }
-
-      // 2. Doc trang thai Tin vat Thien Bao Kho
-      var hasTinVatText = (naAll.indexOf('tin vat thien bao kho') >= 0);
-      var mTv = /tin\s*vat\s*thien\s*bao\s*kho\s*:?\s*(\d+)[^0-9]{0,20}hom\s*nay\s*(\d+)\s*\/\s*(\d+)/i.exec(naAll);
-      if (mTv) {
-        res.tvCount = Number(mTv[1]);
-        res.tvUsedToday = Number(mTv[2]) >= Number(mTv[3]) && Number(mTv[3]) > 0;
-      } else if (res.maxMin >= 120) {
-        res.tvUsedToday = true;
-      }
-
-      // 3. Quet nut doc quyen Loai 2: "Vao Thien Bao Kho" / "Het phut hom nay - 0h mo lai"
-      //    Tuyet doi KHONG bat nut "Vao 2/2" hay "Het luot" cua Pho Ban!
-      var btns = rootEl.querySelectorAll('button, [role="button"], .btn, a, div, span');
-      var cap = Math.min(btns.length, 320);
-      for (var i = 0; i < cap; i++) {
-        var el = btns[i];
-        if (!el || el.id === 'vlmAuto' || el.id === 'mswBtn') continue;
-        if ((el.tagName === 'DIV' || el.tagName === 'SPAN') && el.children && el.children.length > 2) continue;
-        if (el.closest && el.closest('#tabs, #u20bar, #mswMenu, #chatLines, #u20lines, #logBox, #u20log')) continue;
-        var st = window.getComputedStyle ? window.getComputedStyle(el) : null;
-        if (st && st.display === 'none') continue;
-        var lbl = cleanUiLabel(el.textContent || '');
-        if (!lbl || lbl.length > 48) continue;
-
-        if (lbl.indexOf('het phut hom nay') >= 0 || lbl.indexOf('0h mo lai') >= 0 || lbl.indexOf('het thoi gian hom nay') >= 0) {
-          res.btnExhausted = true;
-        }
-        if ((lbl === 'vao thien bao kho' || lbl === 'vao bao kho') &&
-            (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' || (el.className && String(el.className).indexOf('btn') >= 0) || !res.enterBtn)) {
-          if (!el.disabled) {
-            res.enterBtn = el;
-            res.btnCanEnter = true;
-          }
-        }
-      }
-
-      // 4. Bat buoc co it nhat 1 bang chung doc quyen cua TBK theo phut (Loai 2)
-      var hasExclusiveTimedProof = (res.maxMin > 0 && res.usedMin >= 0) || res.btnCanEnter || res.btnExhausted || hasTinVatText;
-      if (!hasExclusiveTimedProof) return res;
-      res.found = true;
-
-      // 5. Kiem tra thanh tien do 100%
-      var bars = rootEl.querySelectorAll('[style*="width"], progress');
-      for (var bi = 0; bi < Math.min(bars.length, 60); bi++) {
-        var bar = bars[bi];
-        if (!bar) continue;
-        if (bar.tagName === 'PROGRESS') {
-          var pv = Number(bar.value || 0), pm = Number(bar.max || 0);
-          if (pm > 0 && pv >= pm) { res.barFull = true; break; }
-        } else {
-          var sw = String((bar.style && bar.style.width) || '');
-          var mw = /(\d+(?:\.\d+)?)\s*%/.exec(sw);
-          if (mw && Number(mw[1]) >= 99.5) {
-            var r = bar.getBoundingClientRect ? bar.getBoundingClientRect() : null;
-            var __mBar = getUiScaleMetrics();
-            if (r && r.height >= 2 && r.height <= 28 && r.width >= __mBar.minBarW) {
-              res.barFull = true;
-              break;
-            }
-          }
-        }
-      }
-
-      // 6. Ket luan
-      var hasMinByText = (res.maxMin > 0 && res.usedMin >= 0 && res.usedMin < res.maxMin);
-      var fullByText = (res.maxMin > 0 && res.usedMin >= res.maxMin);
-      if (res.btnExhausted) {
-        res.exhausted = true;
-      } else if (res.btnCanEnter && !fullByText) {
-        res.exhausted = false;
-      } else if (fullByText && !res.btnCanEnter) {
-        res.exhausted = true;
-      } else if (hasMinByText) {
-        res.exhausted = false;
-      } else if (res.barFull && !res.btnCanEnter) {
-        res.exhausted = true;
-      } else {
-        res.exhausted = false;
-      }
-
-      var minStr = (res.maxMin > 0 && res.usedMin >= 0) ? (res.usedMin + '/' + res.maxMin + 'p') : '?';
-      res.summary = minStr + (res.btnExhausted ? ' [Het phut hom nay - 0h mo lai]' : (res.btnCanEnter ? ' [Vao Thien Bao Kho]' : ''));
-    } catch (eParse) {}
-    return res;
-  }
-  function isTbkTimeExhaustedInDom(I) {
-    try {
-      if (I) {
-        if (typeof I.tbkCon === 'number' && I.tbkCon <= 0) return true;
-        if (typeof I.towerCon === 'number' && I.towerCon <= 0) return true;
-        if (I.tbkHet === true || I.towerHet === true) return true;
-        if (typeof I.tbkMin === 'number' && typeof I.tbkMax === 'number' && I.tbkMax > 0 && I.tbkMin >= I.tbkMax) return true;
-      }
-      var md = document.getElementById('modal');
-      if (md && !md.classList.contains('hidden')) {
-        var parsed = parseTbkDetailPanel(document.getElementById('mBody') || md);
-        if (parsed.found) return parsed.exhausted;
-      }
-    } catch (eTbkEx) {}
-    return false;
-  }
-  async function leaveThienBaoKho() {
-    try { if (typeof releaseOrbitKeys === 'function') releaseOrbitKeys(); } catch (eRel) {}
-    var findLeaveBtn = function (wantConfirmOnly) {
-      var btns = document.querySelectorAll('button, [role="button"], .btn, a, div');
-      var cap = Math.min(btns.length, 320);
-      var firstRoi = null;
-      for (var i = 0; i < cap; i++) {
-        var b = btns[i];
-        if (!b || !isVis(b) || b.disabled || b.id === 'vlmAuto' || b.id === 'mswBtn') continue;
-        if (b.children && b.children.length > 2) continue;
-        if (b.closest && b.closest('#mswMenu, #tabs, #u20bar, #chatLines, #u20lines, #logBox, #u20log')) continue;
-        var bt = stripCountText(b.textContent || '');
-        if (!bt || bt.length > 32) continue;
-        if (bt === 'bam lai de roi' || bt.indexOf('bam lai de roi') >= 0 || bt === 'an lai de roi' || bt.indexOf('xac nhan roi') >= 0) {
-          return { el: b, isConfirm: true };
-        }
-        if (!wantConfirmOnly && (bt === 'roi' || bt === 'roi khoi' || bt === 'roi thien bao kho' || bt === 'roi bao kho' || bt === 'thoat thien bao kho')) {
-          if (!firstRoi) firstRoi = b;
-        }
-      }
-      return firstRoi ? { el: firstRoi, isConfirm: false } : null;
-    };
-
-    var step1 = findLeaveBtn(false);
-    if (!step1) return false;
-    try { dispatchRealUiClick(step1.el); } catch (e1) { try { step1.el.click(); } catch (e2) {} }
-    if (step1.isConfirm) {
-      await sleep(500);
-      return true;
-    }
-
-    var waitEnd = Date.now() + 1800;
-    var clickedSecond = false;
-    while (Date.now() < waitEnd) {
-      await sleep(110);
-      var step2 = findLeaveBtn(true);
-      if (step2 && step2.el) {
-        try { dispatchRealUiClick(step2.el); } catch (e3) { try { step2.el.click(); } catch (e4) {} }
-        clickedSecond = true;
-        break;
-      }
-      var dlgBtns = document.querySelectorAll('#cfModal button, #confirmModal button, #cModal button, [role="dialog"] button, .confirm button');
-      for (var d = 0; d < dlgBtns.length; d++) {
-        if (!isVis(dlgBtns[d]) || dlgBtns[d].disabled) continue;
-        var dt = stripCountText(dlgBtns[d].textContent || '');
-        if (dt === 'roi' || dt === 'xac nhan' || dt === 'dong y' || dt === 'ok') {
-          try { dlgBtns[d].click(); } catch (e5) {}
-          clickedSecond = true;
-          break;
-        }
-      }
-      if (clickedSecond) break;
-    }
-    if (!clickedSecond) {
-      var retryBtn = findLeaveBtn(false);
-      if (retryBtn && retryBtn.el) {
-        try { dispatchRealUiClick(retryBtn.el); } catch (e6) { try { retryBtn.el.click(); } catch (e7) {} }
-      }
-    }
-    await sleep(550);
-    return true;
-  }
-
   async function probeDungeonInQuestTab() {
     var failOut = { checked: false, exhausted: false, summary: '' };
     if (!canRunHiddenConsumable()) return failOut;
@@ -5770,249 +5526,6 @@ class GameAutoPilot(
       unlockModal();
     }
   }
-  async function probeThienBaoKhoInQuestTab(doEnter) {
-    var failOut = { checked: false, entered: false, exhausted: false, usedMin: -1, maxMin: -1, tvUsedToday: false, tvCount: -1, summary: '' };
-    if (!canRunHiddenConsumable()) return failOut;
-
-    var isShown = function (el) { return isDomUsable(el); };
-    var findQuestTabBtn = function () { return findGameNavButton('quest'); };
-
-    var getQuestRoot = function () {
-      var md = document.getElementById('modal');
-      if (md && !md.classList.contains('hidden')) return document.getElementById('mBody') || md;
-      var pIds = ['t-quest', 'p-quest', 'questPane', 'questTab', 'nvPane'];
-      for (var pi = 0; pi < pIds.length; pi++) {
-        var pe = document.getElementById(pIds[pi]);
-        if (pe && isShown(pe)) return pe;
-      }
-      return null;
-    };
-
-    var scrollQuestRootTop = function (root) {
-      if (!root) return;
-      try { root.scrollTop = 0; } catch (eS0) {}
-      try {
-        var scNodes = root.querySelectorAll('div, section, ul, main');
-        var scCap = Math.min(scNodes.length, 60);
-        for (var si = 0; si < scCap; si++) {
-          if (scNodes[si].scrollTop > 0) scNodes[si].scrollTop = 0;
-        }
-      } catch (eS1) {}
-    };
-
-    var isDungeonCardText = function (rawS) {
-      var s = noAccent(rawS || '').replace(/\s+/g, ' ').trim();
-      if (!s) return false;
-      return /\bcap\s*\d+/.test(s) || /\b\d+\s*phong\b/.test(s) || /\b\d+\s*giay\b/.test(s) ||
-        /\bvao\s*\d+\s*\/\s*\d+/.test(s) || s.indexOf('knb khoa') >= 0 || s.indexOf('phuc duyen') >= 0 ||
-        s.indexOf('het luot') >= 0 || s.indexOf('tao phong') >= 0 || s.indexOf('to doi') >= 0 ||
-        s.indexOf('duoc vuong') >= 0 || s.indexOf('hang s') >= 0;
-    };
-
-    var scrollQuestRootTop = function (root) {
-      if (!root) return;
-      try { root.scrollTop = 0; } catch (eS0) {}
-      try {
-        var scNodes = root.querySelectorAll('div, section, ul, main');
-        var scCap = Math.min(scNodes.length, 60);
-        for (var si = 0; si < scCap; si++) {
-          if (scNodes[si].scrollTop > 0) scNodes[si].scrollTop = 0;
-        }
-      } catch (eS1) {}
-    };
-
-    var isDungeonCardText = function (rawS) {
-      var s = noAccent(rawS || '').replace(/\s+/g, ' ').trim();
-      if (!s) return false;
-      return /\bcap\s*\d+/.test(s) || /\b\d+\s*phong\b/.test(s) || /\b\d+\s*giay\b/.test(s) ||
-        /\bvao\s*\d+\s*\/\s*\d+/.test(s) || s.indexOf('knb khoa') >= 0 || s.indexOf('phuc duyen') >= 0 ||
-        s.indexOf('het luot') >= 0 || s.indexOf('tao phong') >= 0 || s.indexOf('to doi') >= 0 ||
-        s.indexOf('duoc vuong') >= 0 || s.indexOf('hang s') >= 0;
-    };
-
-    var findTbkSidebarItem = function (root) {
-      if (!root) return null;
-      scrollQuestRootTop(root);
-      var rootRect = root.getBoundingClientRect ? root.getBoundingClientRect() : null;
-      var els = root.querySelectorAll('button, [role="tab"], [role="button"], .tab, .qtab, li, a, div, span');
-      var cap = Math.min(els.length, 400);
-      var best = null;
-      var bestScore = -1;
-      for (var i = 0; i < cap; i++) {
-        var el = els[i];
-        if (!el || !isShown(el) || el.disabled || el.id === 'vlmAuto' || el.id === 'mswBtn') continue;
-        if (el.closest && el.closest('#tabs, #u20bar, #modeSw, #mswMenu')) continue;
-        var rawElTxt = String(el.textContent || '').trim();
-        if (!rawElTxt || rawElTxt.length > 32) continue;
-        if (isDungeonCardText(rawElTxt)) continue;
-        var lbl = cleanUiLabel(rawElTxt);
-        // Chi chap nhan dung nut muc "Thien Bao Kho" (Loai 2), KHONG chap nhan "Thien Bao Kho cap 50-60..." (Loai 1)
-        if (lbl !== 'thien bao kho') continue;
-
-        var target = el.closest ? (el.closest('button, [role="tab"], [role="button"], li, a') || el) : el;
-        if (!target || !isShown(target) || target.disabled) continue;
-        var rawTargetTxt = String(target.textContent || '').trim();
-        if (rawTargetTxt.length > 34 || isDungeonCardText(rawTargetTxt)) continue;
-        var tLbl = cleanUiLabel(rawTargetTxt);
-        if (tLbl !== 'thien bao kho') continue;
-
-        // Kiem tra the cha trong pham vi root: chi loai neu dung la the Pho Ban don le (khong leo ra ngoai root)
-        var inDgCard = false;
-        var curP = target.parentElement;
-        for (var depthP = 0; depthP < 2 && curP && curP !== root && root.contains(curP); depthP++) {
-          var pTxt = String(curP.textContent || '');
-          var pNa = noAccent(pTxt).replace(/\s+/g, ' ').trim();
-          if (pNa.indexOf('pho ban') >= 0 || pNa.indexOf('da tau') >= 0 || pNa.indexOf('di thuyen') >= 0) break;
-          if (pTxt.length < 300 && isDungeonCardText(pTxt)) {
-            inDgCard = true;
-            break;
-          }
-          curP = curP.parentElement;
-        }
-        if (inDgCard) continue;
-
-        var r = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
-        var score = 240;
-        if (target.tagName === 'BUTTON' || target.getAttribute('role') === 'tab' || target.getAttribute('role') === 'button') score += 80;
-        if (r && r.width <= 260) score += 40;
-        if (r && rootRect && rootRect.height > 80 && (r.top - rootRect.top) <= rootRect.height * 0.45) score += 60;
-        if (score > bestScore) {
-          bestScore = score;
-          best = target;
-        }
-      }
-      return best;
-    };
-    var prevTabBtn = document.querySelector('#tabs .on, #tabs .active, #tabs [aria-selected="true"], #u20bar .on, #u20bar .active');
-    var openedMoreBtn = null;
-    var nvBtn = null;
-
-    lockModal(18000);
-    stealthObj().enter();
-    try {
-      var root = getQuestRoot();
-      var parsed = root ? parseTbkDetailPanel(root) : { found: false };
-
-      if (!parsed.found) {
-        if (!root) {
-          nvBtn = findQuestTabBtn();
-          if (!nvBtn) {
-            var moreBtn = findMoreNavButton();
-            if (moreBtn) {
-              openedMoreBtn = moreBtn;
-              try { moreBtn.click(); } catch (eM0) {}
-              await sleep(240);
-              nvBtn = findQuestTabBtn();
-            }
-          }
-          if (!nvBtn) return failOut;
-          try { nvBtn.click(); } catch (eNv0) {}
-          var retriedNv = false;
-          var wNv = Date.now() + 1800;
-          while (Date.now() < wNv) {
-            await sleep(110);
-            root = getQuestRoot();
-            if (root && (findTbkSidebarItem(root) || parseTbkDetailPanel(root).found)) break;
-            if (!retriedNv && Date.now() > wNv - 1150) {
-              retriedNv = true;
-              try { dispatchRealUiClick(nvBtn); } catch (eNv1) {}
-            }
-          }
-        }
-
-        if (!root) return failOut;
-        parsed = parseTbkDetailPanel(root);
-
-        if (!parsed.found) {
-          var sideItem = findTbkSidebarItem(root);
-          if (sideItem) {
-            try { if (sideItem.scrollIntoView) sideItem.scrollIntoView({ block: 'center' }); } catch (eSc0) {}
-            await sleep(60);
-            try { sideItem.click(); } catch (eSi0) {}
-            var retriedSide = false;
-            var wSide = Date.now() + 1800;
-            while (Date.now() < wSide) {
-              await sleep(110);
-              root = getQuestRoot() || root;
-              parsed = parseTbkDetailPanel(root);
-              if (parsed.found) break;
-              if (!retriedSide && Date.now() > wSide - 1150) {
-                retriedSide = true;
-                try { dispatchRealUiClick(sideItem); } catch (eSi1) {}
-              }
-            }
-          }
-        }
-      }
-
-      if (!parsed || !parsed.found) return failOut;
-      if (parsed.maxMin <= 0 && !parsed.btnCanEnter && !parsed.btnExhausted) return failOut;
-      A.tbkProbedAt = Date.now();
-      A.tbkStatus = {
-        usedMin: parsed.usedMin,
-        maxMin: parsed.maxMin,
-        exhausted: parsed.exhausted,
-        btnCanEnter: parsed.btnCanEnter,
-        btnExhausted: parsed.btnExhausted,
-        tvUsedToday: parsed.tvUsedToday,
-        tvCount: parsed.tvCount,
-        summary: parsed.summary,
-        at: Date.now()
-      };
-
-      var out = {
-        checked: true,
-        entered: false,
-        exhausted: parsed.exhausted,
-        usedMin: parsed.usedMin,
-        maxMin: parsed.maxMin,
-        tvUsedToday: parsed.tvUsedToday,
-        tvCount: parsed.tvCount,
-        summary: parsed.summary
-      };
-
-      if (doEnter && !parsed.exhausted && parsed.enterBtn) {
-        try { if (parsed.enterBtn.scrollIntoView) parsed.enterBtn.scrollIntoView({ block: 'center' }); } catch (eSc1) {}
-        await sleep(80);
-        try { parsed.enterBtn.click(); } catch (eEn0) {}
-        var retriedEn = false;
-        var wEn = Date.now() + 1600;
-        while (Date.now() < wEn) {
-          await sleep(120);
-          var mdNow = document.getElementById('modal');
-          var modalClosed = !mdNow || mdNow.classList.contains('hidden');
-          if (isInTbkNow() || modalClosed) {
-            out.entered = true;
-            break;
-          }
-          if (!retriedEn && Date.now() > wEn - 1000 && parsed.enterBtn && parsed.enterBtn.isConnected && !parsed.enterBtn.disabled) {
-            retriedEn = true;
-            try { dispatchRealUiClick(parsed.enterBtn); } catch (eEn1) {}
-          }
-        }
-        ensureGameAutoOn(false);
-      }
-
-      return out;
-    } finally {
-      await closeModalCleanly(document.getElementById('modal'));
-      if (prevTabBtn && prevTabBtn.isConnected && isVis(prevTabBtn)) {
-        try { prevTabBtn.click(); } catch (ePv) {}
-      }
-      if (openedMoreBtn && openedMoreBtn.isConnected) {
-        try {
-          var pop = document.querySelector('#u20pop, .u20-pop, .u20-more, .more-menu, [data-more-pop]');
-          if (pop && isVis(pop)) openedMoreBtn.click();
-        } catch (eMp) {}
-      }
-      stealthObj().leave();
-      unlockModal();
-    }
-  }
-
-  async function enterThienBaoKhoViaQuestTab() {
-    return await probeThienBaoKhoInQuestTab(true);
-  }
   function findGuildConfirmButton(excludeBtn) {
     var isRectVisible = function (el) { return isDomUsable(el); };
 
@@ -6046,7 +5559,7 @@ class GameAutoPilot(
       for (var d = 0; d < 4 && cur && cur !== document.body; d++) {
         var pTxt = cleanUiLabel(cur.textContent || '');
         if (pTxt.length > 360) break;
-        if (pTxt.indexOf('tin vat') >= 0 || pTxt.indexOf('cong hien') >= 0 || pTxt.indexOf('thien bao kho') >= 0) {
+        if (pTxt.indexOf('cong hien') >= 0) {
           score += 500;
           break;
         }
@@ -6155,14 +5668,13 @@ class GameAutoPilot(
     return findGuildConfirmButton(excludeBtn);
   }
 
-  async function muaTinVatThienBaoKho(I) {
-    var needTv = !!(A.cfg.tbkTinVat && dayGet('tbkTv2') < 1);
+  async function muaVatPhamBangHoi(I) {
     var needLb = !!(A.cfg.bangLbdt && dayGet('bangLbdt') < 1);
     var needPd = !!(A.cfg.bangPd && dayGet('bangPd') < 1);
-    if (!A.cfg.on || (!needTv && !needLb && !needPd)) return false;
+    if (!A.cfg.on || (!needLb && !needPd)) return false;
     if (I && (I.dead || I.dg || I.sat)) return false;
     if (!canRunHiddenConsumable()) return false;
-    if (!ready('tbk_tinvat', 45000)) return false;
+    if (!ready('bang_shop', 45000)) return false;
 
     var prevTabBtn = document.querySelector('#tabs .on, #tabs .active, #tabs [aria-selected="true"], #u20bar .on, #u20bar .active');
     var openedMoreBtn = null;
@@ -6189,7 +5701,6 @@ class GameAutoPilot(
       return null;
     };
 
-    var boughtTinVat = false;
     var anyBought = false;
     var anyPointLack = false;
 
@@ -6322,18 +5833,6 @@ class GameAutoPilot(
       };
 
       var queue = [];
-      if (needTv) {
-        queue.push({
-          key: 'tv',
-          dayKey: 'tbkTv2',
-          name: 'Tín vật Thiên Bảo Khố',
-          needQty: false,
-          defaultMax: 1,
-          match: function (m) {
-            return m.indexOf('tin vat thien bao kho') >= 0 || (m.indexOf('tin vat') >= 0 && m.indexOf('bao kho') >= 0);
-          }
-        });
-      }
       if (needLb) {
         queue.push({
           key: 'lb',
@@ -6483,22 +5982,15 @@ class GameAutoPilot(
           dayAdd(item.dayKey, 1);
         }
         anyBought = true;
-        if (item.key === 'tv') {
-          boughtTinVat = true;
-          tbkClearXong();
-          A.tbkFailCount = 0;
-          note('Da doi 1 Tin vat Thien Bao Kho (+60p -> toi da 120p)');
-        } else {
-          var gotCount = (afterInfo && beforeUsed >= 0 && afterInfo.used > beforeUsed) ? (afterInfo.used - beforeUsed) : wantQty;
-          note('Da doi ' + gotCount + ' ' + item.name + ' (Bang hoi -> Cua hang -> Vat pham)');
-        }
+        var gotCount = (afterInfo && beforeUsed >= 0 && afterInfo.used > beforeUsed) ? (afterInfo.used - beforeUsed) : wantQty;
+        note('Da doi ' + gotCount + ' ' + item.name + ' (Bang hoi -> Cua hang -> Vat pham)');
         await sleep(250);
       }
 
       if (!anyBought && anyPointLack) {
-        A.cool.tbk_tinvat = Date.now() + 600000;
+        A.cool.bang_shop = Date.now() + 600000;
       }
-      return boughtTinVat;
+      return anyBought;
     } finally {
       await closeModalCleanly(document.getElementById('modal'));
       if (prevTabBtn && prevTabBtn.isConnected && isVis(prevTabBtn)) {
@@ -6514,403 +6006,7 @@ class GameAutoPilot(
       unlockModal();
     }
   }
-  async function dungTinVatThienBaoKho(I, forceAfterBuy) {
-    if (!A.cfg.on || !A.cfg.tbkTinVat) return false;
-    if (dayGet('tbkTvUse') >= 1) return false;
-    if (I && (I.dead || I.dg || I.sat)) return false;
-    if (isModalLocked()) await waitModalLockFree(5000);
-    if (forceAfterBuy) {
-      var mdWaitEnd = Date.now() + 1800;
-      while (Date.now() < mdWaitEnd) {
-        var mdPre = document.getElementById('modal');
-        if (!mdPre || mdPre.classList.contains('hidden')) break;
-        await closeModalCleanly(mdPre);
-        await sleep(120);
-      }
-      if (isAuthOrProtectedModalOpen()) {
-        note('[TBK] Tam hoan dung Tin vat vi dang mo hop thoai dang nhap/bao ve');
-        return false;
-      }
-    } else if (!canRunHiddenConsumable()) {
-      return false;
-    }
-    if (!forceAfterBuy && !ready('tbk_use_tinvat', 30000)) return false;
-    if (forceAfterBuy) A.cool.tbk_use_tinvat = Date.now() + 15000;
 
-    var isElemShown = function (el) { return isDomUsable(el); };
-
-    var getQuestRoot = function () {
-      var md = document.getElementById('modal');
-      if (md && !md.classList.contains('hidden')) return document.getElementById('mBody') || md;
-      var pIds = ['t-quest', 'p-quest', 'questPane', 'questTab', 'nvPane'];
-      for (var pi = 0; pi < pIds.length; pi++) {
-        var pe = document.getElementById(pIds[pi]);
-        if (pe && isElemShown(pe)) return pe;
-      }
-      return null;
-    };
-
-    var isUseLabel = function (t) {
-      if (!t || t.length > 36) return false;
-      if (t.indexOf('bam lai') >= 0 || t.indexOf('an lai') >= 0 || t.indexOf('huy') >= 0 || t.indexOf('dong') >= 0) return false;
-      return t === 'dung' || t === 'su dung' || t === 'dung ngay' ||
-        /^dung\s*\(?\s*\d+\s*\)?$/.test(t) ||
-        /^su\s*dung\s*\(?\s*\d+\s*\)?$/.test(t) ||
-        t.indexOf('dung tin vat') === 0 ||
-        t.indexOf('dung +60') === 0;
-    };
-
-    var isConfirmUseLabel = function (t) {
-      if (!t || t.length > 44) return false;
-      return t === 'bam lai de dung' || t.indexOf('bam lai de dung') >= 0 ||
-        t === 'an lai de dung' || t.indexOf('an lai de dung') >= 0 ||
-        t.indexOf('xac nhan dung') >= 0;
-    };
-
-    var findTbkSection = function () {
-      var qRoot = getQuestRoot();
-      var roots = qRoot ? [qRoot, document] : [document];
-      for (var ri = 0; ri < roots.length; ri++) {
-        var root = roots[ri];
-        var nodes = root.querySelectorAll('div, section, li, tr, p, span');
-        var matches = [];
-        var cap = (root === document) ? Math.min(nodes.length, 3000) : nodes.length;
-        for (var i = 0; i < cap; i++) {
-          var el = nodes[i];
-          if (!el || !isElemShown(el)) continue;
-          if (el.id === 'vlmAuto' || el.id === 'mswBtn') continue;
-          if (el.closest && el.closest('#tabs, #u20bar, #modeSw, #mswMenu, #chatLines, #u20lines, #logBox, #u20log, #vlmAuto')) continue;
-          var lbl = cleanUiLabel(el.textContent || '');
-          if (!lbl || lbl.length > 360) continue;
-          if (lbl.indexOf('tin vat thien bao kho') >= 0 || (lbl.indexOf('tin vat') >= 0 && lbl.indexOf('bao kho') >= 0)) {
-            matches.push({ el: el, len: lbl.length });
-          }
-        }
-        matches.sort(function (a, b) { return a.len - b.len; });
-
-        for (var mi = 0; mi < matches.length; mi++) {
-          var cur = matches[mi].el;
-          var fallbackSec = cur;
-          for (var d = 0; d < 5 && cur && cur !== document.body && cur !== document.documentElement; d++) {
-            if (cur.querySelector && cur.querySelector('canvas, #tabs, #u20bar')) break;
-            var cTxt = cleanUiLabel(cur.textContent || '');
-            if (cTxt.length > 720) break;
-            fallbackSec = cur;
-            var btns = cur.querySelectorAll ? cur.querySelectorAll('button, [role="button"], a') : [];
-            for (var bi = 0; bi < btns.length; bi++) {
-              var bt = cleanUiLabel(btns[bi].textContent || '');
-              if (isUseLabel(bt) || isConfirmUseLabel(bt)) {
-                return cur;
-              }
-            }
-            cur = cur.parentElement;
-          }
-          if (fallbackSec) return fallbackSec;
-        }
-      }
-      return null;
-    };
-
-    var parseTbkSecState = function (secEl) {
-      if (!secEl) return { usedToday: false, cnt: -1 };
-      var na = noAccent(secEl.textContent || '').replace(/\s+/g, ' ').trim();
-      var pNa = na;
-      if (secEl.parentElement) {
-        var pt = noAccent(secEl.parentElement.textContent || '').replace(/\s+/g, ' ').trim();
-        if (pt.length < 950) pNa = pt;
-      }
-      var usedToday = /hom\s*nay\s*1\s*\/\s*1/i.test(na) ||
-        /\/\s*120\s*phut/i.test(pNa) ||
-        /120\s*\/\s*120/i.test(pNa);
-      var mCnt = /tin\s*vat\s*thien\s*bao\s*kho\s*:?\s*(\d+)/i.exec(na);
-      var cnt = mCnt ? Number(mCnt[1]) : -1;
-      return { usedToday: usedToday, cnt: cnt };
-    };
-
-    var findTbkUseBtnIn = function (secEl, confirmOnly) {
-      if (!secEl) return null;
-      var scopes = [secEl];
-      if (secEl.parentElement && (secEl.parentElement.textContent || '').length < 950) {
-        scopes.push(secEl.parentElement);
-      }
-      for (var si = 0; si < scopes.length; si++) {
-        var btns = scopes[si].querySelectorAll('button, [role="button"], a');
-        for (var i = 0; i < btns.length; i++) {
-          var b = btns[i];
-          if (!b || !isElemShown(b)) continue;
-          if (b.id === 'vlmAuto' || b.id === 'mswBtn') continue;
-          var t = cleanUiLabel(b.textContent || '');
-          if (isConfirmUseLabel(t)) {
-            return { el: b, isConfirm: true, disabled: !!b.disabled };
-          }
-          if (!confirmOnly && isUseLabel(t)) {
-            return { el: b, isConfirm: false, disabled: !!b.disabled };
-          }
-        }
-      }
-      if (confirmOnly) {
-        var cfModalBtn = findGuildConfirmButton(null);
-        if (cfModalBtn && isElemShown(cfModalBtn) && !cfModalBtn.disabled) {
-          return { el: cfModalBtn, isConfirm: true, disabled: false };
-        }
-      }
-      return null;
-    };
-
-    var findQuestTabBtn = function () {
-      var ids = ['questBtn', 'nvBtn', 'btnQuest', 'btnNv', 'u20quest', 'u20nv', 'tabQuest', 'tabNv'];
-      for (var ii = 0; ii < ids.length; ii++) {
-        var q = document.getElementById(ids[ii]);
-        if (q && isElemShown(q) && !q.disabled) return q;
-      }
-      var attr = document.querySelectorAll('[data-tab*="quest" i], [data-tab*="nv" i], [data-open*="quest" i], [title*="Nhiệm vụ" i], [aria-label*="Nhiệm vụ" i]');
-      for (var ai = 0; ai < attr.length; ai++) {
-        if (isElemShown(attr[ai]) && !attr[ai].disabled) return attr[ai];
-      }
-      var prioSelectors = ['#u20bar > *, #u20bar button, #tabs > *, #tabs button, #u20pop button, .u20-pop button, .more-menu button', 'button, [role="button"], [role="tab"], a'];
-      for (var ps = 0; ps < prioSelectors.length; ps++) {
-        var all = document.querySelectorAll(prioSelectors[ps]);
-        var cap = Math.min(all.length, 600);
-        for (var i = 0; i < cap; i++) {
-          var el = all[i];
-          if (!el || !isElemShown(el) || el.disabled) continue;
-          if (el.id === 'vlmAuto' || el.id === 'mswBtn') continue;
-          if (el.closest && el.closest('#modeSw, #mswMenu, #chatLines, #u20lines, #logBox, #u20log')) continue;
-          var t = cleanUiLabel((el.textContent || '') + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('aria-label') || ''));
-          if (t === 'nhiem vu') return el;
-        }
-      }
-      return null;
-    };
-
-    var findTbkTileBtn = function () {
-      var qRoot = getQuestRoot();
-      var roots = qRoot ? [qRoot, document] : [document];
-      for (var ri = 0; ri < roots.length; ri++) {
-        var root = roots[ri];
-        var els = root.querySelectorAll('button, [role="tab"], [role="button"], .tab, .qtab, li, a, div, span');
-        var cap = (root === document) ? Math.min(els.length, 2500) : els.length;
-        var best = null;
-        var bestScore = -1;
-        for (var i = 0; i < cap; i++) {
-          var el = els[i];
-          if (!el || !isElemShown(el) || el.disabled) continue;
-          if (el.id === 'vlmAuto' || el.id === 'mswBtn') continue;
-          if (el.closest && el.closest('#tabs, #u20bar, #modeSw, #mswMenu, #chatLines, #u20lines, #logBox, #u20log, #vlmAuto')) continue;
-          if ((el.tagName === 'DIV' || el.tagName === 'SPAN') && el.children && el.children.length > 3) continue;
-          var t = cleanUiLabel(el.textContent || '');
-          if (!t || t.length > 56) continue;
-          if (t.indexOf('vao thien bao kho') >= 0 || t.indexOf('tin vat') >= 0 || t.indexOf('huy theo doi') >= 0) continue;
-          if (t === 'thien bao kho' || t.indexOf('thien bao kho ') === 0) {
-            var pBtn = el.closest ? (el.closest('button, [role="button"], [role="tab"], li, a') || el) : el;
-            if (!pBtn || !isElemShown(pBtn) || pBtn.disabled) continue;
-            var pLbl = cleanUiLabel(pBtn.textContent || '');
-            if (pLbl.length > 68 || pLbl.indexOf('huy theo doi') >= 0 || pLbl.indexOf('hom nay') >= 0) continue;
-            var score = (t === 'thien bao kho' ? 200 : 140) + (pBtn.tagName === 'BUTTON' || pBtn.getAttribute('role') === 'tab' ? 50 : 0);
-            if (score > bestScore) {
-              bestScore = score;
-              best = pBtn;
-            }
-          }
-        }
-        if (best) return best;
-      }
-      return null;
-    };
-
-    var prevTabBtn = document.querySelector('#tabs .on, #tabs .active, #tabs [aria-selected="true"], #u20bar .on, #u20bar .active');
-    var openedMoreBtn = null;
-    var nvBtn = null;
-    var wasAlreadyOpen = !!findTbkSection();
-
-    lockModal(22000);
-    stealthObj().enter();
-    try {
-      var sec = findTbkSection();
-      if (!sec) {
-        var tilePre = findTbkTileBtn();
-        if (!tilePre) {
-          nvBtn = findQuestTabBtn();
-          if (!nvBtn) {
-            var moreBtn = document.getElementById('u20more') || document.getElementById('moreBtn') || document.getElementById('btnMore');
-            if (moreBtn && isElemShown(moreBtn) && !moreBtn.disabled) {
-              openedMoreBtn = moreBtn;
-              try { moreBtn.click(); } catch (eMo0) {}
-              await sleep(240);
-              nvBtn = findQuestTabBtn();
-            }
-          }
-          if (!nvBtn) {
-            note('[TBK] Khong tim thay nut Nhiem vu de dung Tin vat');
-            return false;
-          }
-          try { nvBtn.click(); } catch (eNv0) {}
-          var retriedNv = false;
-          var wNv = Date.now() + 1600;
-          while (Date.now() < wNv) {
-            await sleep(110);
-            sec = findTbkSection();
-            tilePre = findTbkTileBtn();
-            if (sec || tilePre) break;
-            if (!retriedNv && Date.now() > wNv - 1050) {
-              retriedNv = true;
-              try { dispatchRealUiClick(nvBtn); } catch (eNv1) {}
-            }
-          }
-        }
-
-        if (!sec && tilePre) {
-          try { if (tilePre.scrollIntoView) tilePre.scrollIntoView({ block: 'center' }); } catch (eSc0) {}
-          await sleep(70);
-          try { tilePre.click(); } catch (eTl0) {}
-          var retriedTl = false;
-          var wTl = Date.now() + 1600;
-          while (Date.now() < wTl) {
-            await sleep(110);
-            sec = findTbkSection();
-            if (sec) break;
-            if (!retriedTl && Date.now() > wTl - 1050) {
-              retriedTl = true;
-              try { dispatchRealUiClick(tilePre); } catch (eTl1) {}
-            }
-          }
-        }
-      }
-
-      if (!sec) {
-        note('[TBK] Da mo Nhiem vu nhung khong thay muc Tin vat Thien Bao Kho');
-        return false;
-      }
-
-      var st0 = parseTbkSecState(sec);
-      if (st0.usedToday) {
-        dayAdd('tbkTvUse', 1);
-        tbkClearXong();
-        A.tbkFailCount = 0;
-        note('[TBK] Da dung Tin vat Thien Bao Kho hom nay (120p)');
-        return true;
-      }
-      if (st0.cnt === 0) {
-        note('[TBK] Chua co Tin vat Thien Bao Kho (0 cai) de dung');
-        return false;
-      }
-
-      var u1 = findTbkUseBtnIn(sec, false);
-      if (!u1 || !u1.el || u1.disabled) {
-        var stChk = parseTbkSecState(sec);
-        if (stChk.usedToday) {
-          dayAdd('tbkTvUse', 1);
-          tbkClearXong();
-          A.tbkFailCount = 0;
-          return true;
-        }
-        note('[TBK] Khong tim thay nut Dung Tin vat dang hoat dong');
-        return false;
-      }
-
-      var u2 = null;
-      if (u1.isConfirm) {
-        u2 = u1;
-      } else {
-        try { if (u1.el.scrollIntoView) u1.el.scrollIntoView({ block: 'center' }); } catch (eSc1) {}
-        await sleep(80);
-        try { u1.el.click(); } catch (eU1a) {}
-
-        var retriedU1 = false;
-        var wCf = Date.now() + 2000;
-        while (Date.now() < wCf) {
-          await sleep(100);
-          var curSec1 = findTbkSection() || sec;
-          if (parseTbkSecState(curSec1).usedToday) {
-            dayAdd('tbkTvUse', 1);
-            tbkClearXong();
-            A.tbkFailCount = 0;
-            note('Da dung Tin vat Thien Bao Kho (+60p -> 120p/ngay)');
-            return true;
-          }
-          u2 = findTbkUseBtnIn(curSec1, true);
-          if (u2 && u2.el) break;
-          if (!retriedU1 && Date.now() > wCf - 1350) {
-            retriedU1 = true;
-            var u1Now = findTbkUseBtnIn(curSec1, false);
-            if (u1Now && u1Now.el && !u1Now.isConfirm) {
-              try { dispatchRealUiClick(u1Now.el); } catch (eU1b) {}
-            }
-          }
-        }
-      }
-
-      if (!u2 || !u2.el) {
-        note('[TBK] Da bam Dung nhung khong thay nut Bam lai de dung');
-        return false;
-      }
-
-      try { u2.el.click(); } catch (eU2a) {}
-      var retriedU2 = false;
-      var confirmed = false;
-      var wDone = Date.now() + 2400;
-      while (Date.now() < wDone) {
-        await sleep(120);
-        var curSec2 = findTbkSection() || sec;
-        var st2 = parseTbkSecState(curSec2);
-        var uNow2 = findTbkUseBtnIn(curSec2, false);
-        if (st2.usedToday || (st0.cnt > 0 && st2.cnt >= 0 && st2.cnt < st0.cnt) || (uNow2 && !uNow2.isConfirm && uNow2.disabled)) {
-          confirmed = true;
-          break;
-        }
-        if (!retriedU2 && Date.now() > wDone - 1750 && uNow2 && uNow2.isConfirm && uNow2.el) {
-          retriedU2 = true;
-          try { dispatchRealUiClick(uNow2.el); } catch (eU2b) {}
-        }
-      }
-
-      if (!confirmed) {
-        note('[TBK] Da bam Bam lai de dung nhung chua thay cap nhat 120p, se thu lai');
-        return false;
-      }
-
-      dayAdd('tbkTvUse', 1);
-      tbkClearXong();
-      A.tbkFailCount = 0;
-      note('Da dung Tin vat Thien Bao Kho (+60p -> tong 120p/ngay)');
-      return true;
-    } finally {
-      await closeModalCleanly(document.getElementById('modal'));
-      if (!wasAlreadyOpen) {
-        if (prevTabBtn && prevTabBtn.isConnected && isVis(prevTabBtn)) {
-          try { prevTabBtn.click(); } catch (ePr2) {}
-        } else if (nvBtn && nvBtn.isConnected && findTbkSection()) {
-          try { nvBtn.click(); } catch (eFold) {}
-        }
-      }
-      if (openedMoreBtn && openedMoreBtn.isConnected) {
-        try {
-          var pop = document.querySelector('#u20pop, .u20-pop, .u20-more, .more-menu, [data-more-pop]');
-          if (pop && isVis(pop)) openedMoreBtn.click();
-        } catch (eMp2) {}
-      }
-      stealthObj().leave();
-      unlockModal();
-    }
-  }
-
-  async function muaVaDungTinVatThienBaoKho(I) {
-    var boughtTv = await muaTinVatThienBaoKho(I);
-    if (A.cfg.on && A.cfg.tbkTinVat && dayGet('tbkTvUse') < 1) {
-      if (boughtTv) {
-        delete A.cool.tbk_use_tinvat;
-        await sleep(450);
-      }
-      var usedTv = await dungTinVatThienBaoKho(I, !!boughtTv);
-      if (boughtTv && !usedTv && A.cfg.on && dayGet('tbkTvUse') < 1) {
-        await sleep(900);
-        delete A.cool.tbk_use_tinvat;
-        usedTv = await dungTinVatThienBaoKho(I, true);
-      }
-      return !!(boughtTv || usedTv);
-    }
-    return boughtTv;
-  }
   async function cheDo(I) {
     var now = Date.now();
     var lv = (I.lvl | 0) > 0 ? (I.lvl | 0) : 100;
@@ -7026,7 +6122,7 @@ class GameAutoPilot(
     }
 
     async function switchMode(targetMode) {
-      if (targetMode !== 'tower' && targetMode !== 'tbk') {
+      if (targetMode !== 'tower') {
         try { if (typeof releaseOrbitKeys === 'function') releaseOrbitKeys(); } catch (eSwRel) {}
         var r = await api('cheDo', { m: targetMode }, 2200);
         if (r && r.ok && r.m === targetMode) {
@@ -7043,7 +6139,6 @@ class GameAutoPilot(
         farm: ['luyen cong'],
         dg: ['pho ban'],
         tower: ['leo thap'],
-        tbk: ['thien bao kho'],
         quest: ['nhiem vu', 'da tau']
       };
       var kws = modeKeywords[targetMode] || [];
@@ -7052,7 +6147,6 @@ class GameAutoPilot(
         var txt = noAccent(rawTxt || '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
         if (!txt || txt.length > 28 || txt.indexOf('che do') === 0) return false;
         if (targetMode === 'tower' && (txt.indexOf('bao kho') >= 0 || txt.indexOf('thien bao') >= 0)) return false;
-        if (targetMode === 'tbk' && (txt.indexOf('leo thap') >= 0 || txt.indexOf('pho ban') >= 0)) return false;
         if (targetMode === 'farm' && (txt.indexOf('pho ban') >= 0 || txt.indexOf('nhiem vu') >= 0 || txt.indexOf('bao kho') >= 0 || txt.indexOf('leo thap') >= 0)) return false;
         for (var k = 0; k < kws.length; k++) {
           if (txt === kws[k] || txt.indexOf(kws[k]) >= 0) return true;
@@ -7076,7 +6170,7 @@ class GameAutoPilot(
       };
 
       var findModeMenuItem = function (requireVis, triggerEl) {
-        if (targetMode !== 'tower' && targetMode !== 'tbk') {
+        if (targetMode !== 'tower') {
           var direct = document.querySelector('#mswMenu [data-msw="' + targetMode + '"], [data-msw="' + targetMode + '"], [data-mode="' + targetMode + '"]');
           if (direct && (!requireVis || isVis(direct))) return direct;
         } else {
@@ -7136,7 +6230,6 @@ class GameAutoPilot(
       var verifySwitched = async function () {
         var domM = readDomModeFallback();
         if (targetMode === 'tower') return !!(domM === 'tower' || isInTowerNow());
-        if (targetMode === 'tbk') return !!(domM === 'tbk' || isInTbkNow());
         if (domM) return domM === targetMode;
         var Icheck = await info();
         return !!(Icheck && Icheck.mode === targetMode);
@@ -7184,7 +6277,7 @@ class GameAutoPilot(
           }
         }
 
-        if (targetMode !== 'tower' && targetMode !== 'tbk') {
+        if (targetMode !== 'tower') {
           var selects = document.querySelectorAll('select');
           for (var si = 0; si < selects.length; si++) {
             var sel = selects[si];
@@ -7313,24 +6406,9 @@ class GameAutoPilot(
     }
     var pldCon = !pldSkipped && pldRawCon;
     var pbCon = A.cfg.pb && !pbXong() && !pbOver3h;
-    var tbkEnabled = !forceOnlyTower && !!A.cfg.tbk;
-    var inTbkRightNow = isInTbkNow();
     inTowerRightNow = isInTowerNow();
 
-    if (tbkEnabled && !tbkXong() && isTbkTimeExhaustedInDom(I)) {
-      if (A.cfg.tbkTinVat && (dayGet('tbkTv2') < 1 || dayGet('tbkTvUse') < 1)) {
-        await muaVaDungTinVatThienBaoKho(I);
-      } else {
-        var verEx = await probeThienBaoKhoInQuestTab(false);
-        if (verEx && verEx.checked && verEx.exhausted) {
-          dayAdd('tbkx2', 1);
-          note('Da het thoi gian Thien Bao Kho hom nay (' + verEx.summary + ') -> bo qua toi 00:00');
-        }
-      }
-    }
-
-    var tbkCon = tbkEnabled && !tbkXong() && !(A.cool.tbk_skip_err && now < A.cool.tbk_skip_err);
-    var dailyDone = !dtCon && !stCon && !pldCon && !pbCon && !tbkCon;
+    var dailyDone = !dtCon && !stCon && !pldCon && !pbCon;
     var afterTowerActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm) && dailyDone;
     var afterFarmActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && !afterTowerActive && (A.cfg.afterDailyFarm || A.cfg.farmMap)) && dailyDone;
     var towerModeLabel = (A.cfg.thapAfterMode === 'ORBIT') ? 'Xa em ra' : 'Binh thuong';
@@ -7349,53 +6427,20 @@ class GameAutoPilot(
       if (stCon) pend.push('Sat Thu (' + (I.lb | 0) + ')');
       if (pldCon) pend.push('Phong Lang Do');
       if (pbCon) pend.push('Pho Ban');
-      if (tbkCon) pend.push('Thien Bao Kho' + (A.tbkStatus && A.tbkStatus.maxMin > 0 ? (' ' + A.tbkStatus.usedMin + '/' + A.tbkStatus.maxMin + 'p') : ''));
       note('Thu tu hoat dong con lai: ' + pend.join(' -> '));
     }
 
-    async function enterThienBaoKho() {
-      if (A.cfg.tbkTinVat && (dayGet('tbkTv2') < 1 || dayGet('tbkTvUse') < 1)) {
-        await muaVaDungTinVatThienBaoKho(I);
-      }
-      var qRes = await probeThienBaoKhoInQuestTab(true);
-      if (qRes && qRes.checked) {
-        if (qRes.exhausted) return qRes;
-        if (qRes.entered || isInTbkNow()) {
-          qRes.entered = true;
-          return qRes;
-        }
-        // Da xac nhan con phut TBK (Loai 2) -> du phong bam Che Do -> Thien Bao Kho
-        if (await switchMode('tbk')) {
-          await sleep(500);
-          if (isInTbkNow()) {
-            qRes.entered = true;
-            return qRes;
-          }
-        }
-        return qRes;
-      }
-      // Neu tam thoi khong doc duoc bang Nhiem vu -> du phong bam truc tiep Che Do -> Thien Bao Kho
-      if (await switchMode('tbk')) {
-        await sleep(500);
-        if (isInTbkNow()) {
-          return { checked: false, entered: true, exhausted: false, summary: 'qua Che Do' };
-        }
-      }
-      return { checked: false, entered: isInTbkNow(), exhausted: false, summary: '' };
-    }
     // Thu tu: Neu Chi Leo Thap -> 'tower'.
-    // Nguoc lai: (1) Da Tau, Sat Thu / PLD -> (2) Pho Ban -> (3) Thien Bao Kho -> (4) Luyen Cong hoac Leo Thap
+    // Nguoc lai: (1) Da Tau, Sat Thu / PLD -> (2) Pho Ban -> (3) Luyen Cong hoac Leo Thap
     var want = forceOnlyTower
       ? 'tower'
       : ((dtCon || stCon || pldCon)
           ? 'quest'
           : (pbCon
               ? 'dg'
-              : (tbkCon
-                  ? 'tbk'
-                  : (afterFarmActive
-                      ? 'farm'
-                      : (afterTowerActive ? 'tower' : null)))));
+              : (afterFarmActive
+                  ? 'farm'
+                  : (afterTowerActive ? 'tower' : null))));
     var prev = prevGet();
 
     if (want === 'tower' && (inTowerRightNow || mode === 'tower')) {
@@ -7404,60 +6449,7 @@ class GameAutoPilot(
       towerLockSet(false);
     }
 
-    // Neu dang trong Thien Bao Kho nhung can roi som -> bam Roi -> Bam lai de roi
-    if (inTbkRightNow && want && want !== 'tbk') {
-      if (I.dead) return;
-      if (!justSaved && isUserControlling(3500)) return;
-      if (justSaved || ready('tbk_leave_early', 4500)) {
-        A.cool.tbk_leave_early = Date.now() + 4500;
-        var leftOk = await leaveThienBaoKho();
-        if (leftOk) {
-          note('Roi Thien Bao Kho som de chuyen ' + (MODE_VI[want] || want));
-        }
-      }
-      return;
-    }
-
-    if (want === 'tbk') {
-      if (I.dead || I.sat || I.dg) return;
-      if (!justSaved && isUserControlling(3500)) return;
-      if (inTbkRightNow) {
-        A.tbkFailCount = 0;
-        ensureGameAutoOn(false);
-      } else if (justSaved || ready('tbk_enter', 8000)) {
-        A.cool.tbk_enter = Date.now() + 8000;
-        var entRes = await enterThienBaoKho();
-        if (entRes && entRes.checked && entRes.exhausted) {
-          var canExpand = !!(A.cfg.tbkTinVat && !entRes.tvUsedToday && (entRes.maxMin <= 60 || dayGet('tbkTvUse') < 1));
-          if (canExpand) {
-            delete A.cool.tbk_tinvat;
-            delete A.cool.tbk_use_tinvat;
-            var okLate = await muaVaDungTinVatThienBaoKho(I);
-            if (okLate) {
-              delete A.cool.tbk_enter;
-              return;
-            }
-          }
-          dayAdd('tbkx2', 1);
-          A.tbkFailCount = 0;
-          A.pendingTick = true;
-          note('Da het thoi gian Thien Bao Kho hom nay (' + (entRes.summary || 'Het phut hom nay - 0h mo lai') + ') -> bo qua toi 00:00');
-        } else if (entRes && entRes.entered) {
-          A.tbkFailCount = 0;
-          tbkClearXong();
-          note('Vao Thien Bao Kho (Auto in-game' + (entRes.summary ? ', ' + entRes.summary : '') + ')');
-        } else {
-          A.tbkFailCount = (A.tbkFailCount | 0) + 1;
-          if (A.tbkFailCount >= 3) {
-            A.tbkFailCount = 0;
-            A.cool.tbk_skip_err = Date.now() + 5 * 60000;
-            A.pendingTick = true;
-            note('[TBK] Khong vao duoc sau 3 lan thu' + (entRes && entRes.summary ? (' (' + entRes.summary + ')') : '') + ' -> tam chuyen Luyen Cong 5p roi thu lai');
-          } else if (ready('tbk_retry_note', 20000)) {
-            note('[TBK] Chua vao duoc (lan ' + A.tbkFailCount + '/3' + (entRes && entRes.summary ? (', ' + entRes.summary) : '') + '), se thu lai');
-          }
-        }
-      }    } else if (want === 'tower') {
+    if (want === 'tower') {
       if (I.dead || I.sat || I.dg) return;
       if (!justSaved && isUserControlling(3500)) return;
       var domModeTower = readDomModeFallback();
@@ -7484,7 +6476,7 @@ class GameAutoPilot(
         A.cool['mode_' + want] = Date.now() + 3500;
         if (want === 'dg' && !A.pbStartedAt) A.pbStartedAt = now;
         if (want === 'farm' && afterFarmActive) {
-          note('Chuyen Che do: Luyen Cong (xong Da Tau, Pho Ban, Thien Bao Kho)');
+          note('Chuyen Che do: Luyen Cong (xong Da Tau, Pho Ban)');
           if (A.cfg.farmMap) {
             await sleep(420);
             await selectTrainingMap(I, A.cfg.farmMap);
@@ -7561,9 +6553,8 @@ class GameAutoPilot(
       if (dayGet('ldtMuaDone') > 0 || ((I && (I.ldtMax | 0) > 0) && remLdt <= 0)) done.push('LBDT-KTC');
       else if (!A.cfg.dt || need(I) > 0) todo.push('LBDT-KTC');
     }
-    if (A.cfg.tbkTinVat || A.cfg.bangLbdt || A.cfg.bangPd) {
+    if (A.cfg.bangLbdt || A.cfg.bangPd) {
       var bangPend = [];
-      if (A.cfg.tbkTinVat && (dayGet('tbkTv2') < 1 || dayGet('tbkTvUse') < 1)) bangPend.push('TV');
       if (A.cfg.bangLbdt && dayGet('bangLbdt') < 1) bangPend.push('LB');
       if (A.cfg.bangPd && dayGet('bangPd') < 1) bangPend.push('PD');
       if (bangPend.length > 0) todo.push('Bang(' + bangPend.join('+') + ')');
@@ -7596,11 +6587,6 @@ class GameAutoPilot(
     if (A.cfg.pb) {
       if (pbXong()) done.push('PhoBan');
       else acts.push('PhoBan');
-    }
-    if (A.cfg.tbk && !A.cfg.thapNeDon) {
-      var tbkTag = (A.tbkStatus && A.tbkStatus.maxMin > 0) ? ('TBK(' + A.tbkStatus.usedMin + '/' + A.tbkStatus.maxMin + 'p)') : 'TBK';
-      if (tbkXong()) done.push(tbkTag);
-      else acts.push(tbkTag);
     }
 
     var sig = todo.join(',') + '|' + acts.join(',') + '|' + done.join(',');
@@ -7673,14 +6659,8 @@ class GameAutoPilot(
       delete A.cool.knb;
       delete A.cool.theGd;
       delete A.cool.evHongBao;
-      delete A.cool.tbk_tinvat;
-      delete A.cool.tbk_use_tinvat;
-      delete A.cool.tbk_enter;
+      delete A.cool.bang_shop;
       A._lastDailyScanSig = '';
-      A.tbkStatus = null;
-      A.tbkProbedAt = 0;
-      delete A.cool.tbk_probe;
-      A.tbkFailCount = 0;
       A.immediate = true;
       A.immUntil = Date.now() + 180000;
       A.started = Date.now() - 60000;
@@ -7752,21 +6732,21 @@ class GameAutoPilot(
         if (!await safeStep(apiTasks[ai][0], apiTasks[ai][1])) break;
       }
 
-      // BUOC 2: Viec ngay can mo bang/modal -> chay TRUOC khi chui vao Pho Ban / Thien Bao Kho de khong bi bo sot
+      // BUOC 2: Viec ngay can mo bang/modal -> chay TRUOC khi chui vao Pho Ban de khong bi bo sot
       var Ipre = (await info()) || I0;
       syncDailyDoneFlags(Ipre);
-      var inBusyZone = !!(Ipre.dg || Ipre.tower || Ipre.sat || Ipre.dead || isInTowerNow() || isInTbkNow());
+      var inBusyZone = !!(Ipre.dg || Ipre.tower || Ipre.sat || Ipre.dead || isInTowerNow());
       if (!inBusyZone && A.cfg.on && (A.cfgSeq | 0) === runSeq) {
         var modalTasks = A.cfg.thapNeDon ? [
           [khan, 'khan'],
-          [muaVaDungTinVatThienBaoKho, 'bangHoi'],
+          [muaVatPhamBangHoi, 'bangHoi'],
           [muaTheGiaoDich, 'theGd'],
           [muaKnb, 'knb'],
           [doiNguyenLieuThua, 'suKien']
         ] : [
           [suDungVatPhamTieuHao, 'buff'],
           [khan, 'khan'],
-          [muaVaDungTinVatThienBaoKho, 'bangHoi'],
+          [muaVatPhamBangHoi, 'bangHoi'],
           [muaTheGiaoDich, 'theGd'],
           [muaKnb, 'knb'],
           [doiNguyenLieuThua, 'suKien']
@@ -7781,7 +6761,7 @@ class GameAutoPilot(
         }
       }
 
-      // BUOC 3: Chuyen & duy tri 3 hoat dong chinh theo thu tu: Da Tau -> Pho Ban -> Thien Bao Kho -> Luyen Cong
+      // BUOC 3: Chuyen & duy tri cac hoat dong chinh theo thu tu: Da Tau -> Pho Ban -> Luyen Cong
       if (A.cfg.on && (A.cfgSeq | 0) === runSeq) {
         var Imode = (await info()) || Ipre;
         syncDailyDoneFlags(Imode);
@@ -7792,7 +6772,7 @@ class GameAutoPilot(
 
       if (!A.cfg.on) return;
 
-      // BUOC 4: Xac nhan ve dung map Luyen Cong sau khi xong ca Da Tau + Pho Ban + Thien Bao Kho
+      // BUOC 4: Xac nhan ve dung map Luyen Cong sau khi xong ca Da Tau + Pho Ban
       try {
         var Iafter = (await info()) || I0;
         syncDailyDoneFlags(Iafter);
@@ -7803,11 +6783,10 @@ class GameAutoPilot(
         var dtDoneA = dtSkipA || dtRemZeroA || !(A.cfg.dt && lvA >= 20 && !dtA.du && !Iafter._fallback && ((dtA.today | 0) < ((dtA.max | 0) > 0 ? (dtA.max | 0) : 200) || ((Iafter.ldt | 0) > 0 && (dtA.con | 0) > 0)));
         var stDoneA = stXong() || !(A.cfg.st && lvA >= 20 && (Iafter.lb | 0) > 0);
         var pbDoneA = !(A.cfg.pb && !pbXong());
-        var tbkDoneA = !(A.cfg.tbk && !tbkXong() && !(A.cool.tbk_skip_err && Date.now() < A.cool.tbk_skip_err));
         var curM = readDomModeFallback() || Iafter.mode || 'farm';
         if (!A.cfg.thapNeDon && A.cfg.afterDailyEnabled && A.cfg.afterDailyFarm && !A.cfg.thap &&
-            A.cfg.farmMap && dtDoneA && stDoneA && pbDoneA && tbkDoneA &&
-            curM === 'farm' && !Iafter.dg && !Iafter.tower && !Iafter.sat && !Iafter.dead && !isInTowerNow() && !isInTbkNow() &&
+            A.cfg.farmMap && dtDoneA && stDoneA && pbDoneA &&
+            curM === 'farm' && !Iafter.dg && !Iafter.tower && !Iafter.sat && !Iafter.dead && !isInTowerNow() &&
             !isAlreadyOnTrainingMap(Iafter, A.cfg.farmMap)) {
           await selectTrainingMap(Iafter, A.cfg.farmMap);
         }
@@ -8638,58 +7617,8 @@ class GameAutoPilot(
     } catch (eLogOrb) {}
   }
 
-  function isInTbkNow() {
-    try {
-      var stNow = (A.st && Date.now() - A.stT < 15000) ? A.st : null;
-      if (stNow) {
-        if (stNow.o && stNow.o !== 'game') return false;
-        if (stNow.dead || (typeof stNow.hp === 'number' && stNow.hp <= 0)) return false;
-        if (stNow.noi) {
-          var noiS = noAccent(String(stNow.noi)).toLowerCase();
-          if (noiS === 'phoban' || noiS === 'bosstuan' || noiS === 'thap' || noiS === 'thuyen') return false;
-          if (noiS === 'tbk' || noiS === 'baokho' || noiS === 'thienbaokho' ||
-              noiS.indexOf('baokho') >= 0 || noiS.indexOf('thienbao') >= 0) return true;
-        }
-      }
-      if (A.info) {
-        if (A.info.dead || A.info.dg === true) return false;
-        if (A.info.tbk === true) return true;
-      }
-
-      var mBtn = document.getElementById('mswBtn');
-      var mTxt = mBtn ? noAccent(mBtn.textContent || '') : '';
-      if (mTxt.indexOf('pho ban') >= 0 || mTxt.indexOf('leo thap') >= 0) return false;
-
-      var stg = document.getElementById('stageLbl');
-      var stTxt = stg ? noAccent(stg.textContent || '') : '';
-      if (mTxt.indexOf('thien bao') >= 0 || mTxt.indexOf('bao kho') >= 0) {
-        if (stTxt.indexOf('chua di') < 0) return true;
-      }
-      var nonTbkMode = (mTxt.indexOf('luyen cong') >= 0 || mTxt.indexOf('nhiem vu') >= 0);
-      if (!nonTbkMode && (stTxt.indexOf('thien bao') >= 0 || stTxt.indexOf('bao kho') >= 0)) {
-        if (stTxt.indexOf('chua di') < 0 && stTxt.indexOf('luot') < 0 && stTxt.indexOf('phong') < 0 && !/\bcap\s*\d+/.test(stTxt) && !/\b[0-2]\s*\/\s*2\b/.test(stTxt)) {
-          return true;
-        }
-      }
-      if (!nonTbkMode) {
-        var rBtns = document.querySelectorAll('button, [role="button"], .btn');
-        var rCap = Math.min(rBtns.length, 140);
-        for (var ri = 0; ri < rCap; ri++) {
-          var rb = rBtns[ri];
-          if (!rb || !isVis(rb) || rb.disabled || rb.id === 'vlmAuto' || rb.id === 'mswBtn') continue;
-          if (rb.closest && rb.closest('#modal, #mswMenu, #tabs, #u20bar, #chatLines, #u20lines, #logBox, #u20log')) continue;
-          var rt = cleanUiLabel(rb.textContent || '');
-          if (rt === 'roi' || rt === 'bam lai de roi' || rt === 'roi thien bao kho' || rt === 'roi bao kho') {
-            return true;
-          }
-        }
-      }
-    } catch (eTbkNow) {}
-    return false;
-  }
   function isInTowerNow() {
     try {
-      if (isInTbkNow()) return false;
       if (A.st && Date.now() - A.stT < 15000) {
         if (A.st.o && A.st.o !== 'game') return false;
         if (A.st.dead || (typeof A.st.hp === 'number' && A.st.hp <= 0)) return false;
@@ -8739,7 +7668,7 @@ class GameAutoPilot(
         if (pe && !pe.classList.contains('hidden') && isVis(pe)) return false;
       }
     } catch (e) { return false; }
-    return !isInTbkNow() && isInTowerNow();
+    return isInTowerNow();
   }
 
   function findPrimaryGameCanvas() {

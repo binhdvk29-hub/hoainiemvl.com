@@ -1,4 +1,4 @@
-﻿package com.example.ui.components
+package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -332,7 +332,7 @@ fun AutoConfigDialog(
                         }
                     }
 
-                    // 2. Chuỗi hoạt động ngày theo thứ tự: Dã Tẩu, Sát Thủ -> Phó Bản -> Thiên Bảo Khố
+                    // 2. Chuỗi hoạt động ngày theo thứ tự: Dã Tẩu, Sát Thủ -> Phó Bản
                     val dtStChecked = draft.dt || draft.st
                     AutoCheckRow("Dã Tẩu, Sát Thủ", dtStChecked, "auto_check_dt_st") { checked ->
                         draft = draft.copy(dt = checked, st = checked)
@@ -346,9 +346,6 @@ fun AutoConfigDialog(
                     AutoCheckRow("Phó Bản", draft.pb, "auto_check_pb") {
                         draft = draft.copy(pb = it)
                     }
-                    AutoCheckRow("Thiên Bảo Khố (auto in-game)", draft.tbk, "auto_check_tbk") {
-                        draft = draft.copy(tbk = it)
-                    }
 
                     Surface(
                         modifier = Modifier
@@ -359,13 +356,13 @@ fun AutoConfigDialog(
                         color = Color(0xB80A110E),
                         border = BorderStroke(
                             1.dp,
-                            if (draft.tbkTinVat || draft.bangLbdt || draft.bangPd) Color(0xFF10B981) else Color(0xFF334155)
+                            if (draft.bangLbdt || draft.bangPd) Color(0xFF10B981) else Color(0xFF334155)
                         )
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                             Text(
-                                text = "Cửa hàng Bang Hội (Vật phẩm): Mua Tín vật, LBDT, PD",
-                                color = if (draft.tbkTinVat || draft.bangLbdt || draft.bangPd) Color(0xFF6EE7B7) else Color(0xFF94A3B8),
+                                text = "Cửa hàng Bang Hội (Vật phẩm): Mua LBDT, PD",
+                                color = if (draft.bangLbdt || draft.bangPd) Color(0xFF6EE7B7) else Color(0xFF94A3B8),
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -376,15 +373,13 @@ fun AutoConfigDialog(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 val guildItems = listOf(
-                                    Triple("Tín vật", draft.tbkTinVat, "auto_check_tbkTinVat"),
                                     Triple("LBDT", draft.bangLbdt, "auto_check_bangLbdt"),
                                     Triple("PD", draft.bangPd, "auto_check_bangPd")
                                 )
                                 guildItems.forEachIndexed { idx, (label, isChecked, tag) ->
                                     val toggle: (Boolean) -> Unit = { v ->
                                         draft = when (idx) {
-                                            0 -> draft.copy(tbkTinVat = v)
-                                            1 -> draft.copy(bangLbdt = v)
+                                            0 -> draft.copy(bangLbdt = v)
                                             else -> draft.copy(bangPd = v)
                                         }
                                     }
@@ -428,7 +423,7 @@ fun AutoConfigDialog(
                                 }
                             }
                             Text(
-                                text = "Tín vật TBK (tự mua + dùng +60p) • Lệnh Bài Dã Tẩu (×10) • Gói 10 Phúc Duyên (×10)",
+                                text = "Lệnh Bài Dã Tẩu (×10) • Gói 10 Phúc Duyên (×10)",
                                 color = Color(0xFF94A3B8),
                                 fontSize = 8.5.sp,
                                 modifier = Modifier.padding(top = 3.dp)
@@ -438,7 +433,7 @@ fun AutoConfigDialog(
 
                     // 3. Ưu tiên sau khi hết hoạt động: Luyện Công (+ Chọn map) HOẶC Leo Tháp (Xa em ra / Bình thường)
                     AutoCheckRow(
-                        label = "Ưu tiên sau khi hết hoạt động (Dã Tẩu, Phó Bản, Thiên Bảo Khố)",
+                        label = "Ưu tiên sau khi hết hoạt động (Dã Tẩu, Phó Bản)",
                         checked = draft.afterDailyEnabled,
                         testTag = "auto_check_afterDailyEnabled"
                     ) { enabled ->
@@ -639,7 +634,7 @@ fun AutoConfigDialog(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "• Thứ tự khi tích đủ: Dã Tẩu, Sát Thủ → Phó Bản → Thiên Bảo Khố (auto in-game) → Luyện Công (chọn map) hoặc Leo Tháp (Xa em ra / Bình thường).\n• Chỉ Leo Tháp: bỏ qua chuỗi hoạt động & dừng tự uống bình buff; vẫn nhận việc ngày nền chưa xong.",
+                                text = "• Thứ tự khi tích đủ: Dã Tẩu, Sát Thủ → Phó Bản → Luyện Công (chọn map) hoặc Leo Tháp (Xa em ra / Bình thường).\n• Chỉ Leo Tháp: bỏ qua chuỗi hoạt động & dừng tự uống bình buff; vẫn nhận việc ngày nền chưa xong.",
                                 color = Color(0xFFCBD5E1),
                                 fontSize = 9.sp,
                                 modifier = Modifier.padding(top = 3.dp)
@@ -797,7 +792,7 @@ private fun AfterDailyActionSelector(
         Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             Text(
                 text = if (enabled) {
-                    "Xong Dã Tẩu, Phó Bản & Thiên Bảo Khố sẽ tự chuyển:"
+                    "Xong Dã Tẩu & Phó Bản sẽ tự chuyển:"
                 } else {
                     "Tích dòng trên để chọn Luyện Công hoặc Leo Tháp sau khi hết hoạt động:"
                 },

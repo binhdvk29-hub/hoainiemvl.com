@@ -1741,7 +1741,7 @@ object GameScriptInjector {
                 if (targetNoAccent === 'nhiem vu') modeId = 'quest';
                 else if (targetNoAccent === 'pho ban') modeId = 'dg';
                 else if (targetNoAccent === 'luyen cong') modeId = 'farm';
-                else if (targetNoAccent === 'leo thap' || targetNoAccent === 'thien bao kho' || targetNoAccent === 'bao kho') modeId = 'tower';
+                else if (targetNoAccent === 'leo thap') modeId = 'tower';
 
                 function clickModeMenuItem() {
                     if (!modeId) return false;
