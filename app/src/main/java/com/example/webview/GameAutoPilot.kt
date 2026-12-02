@@ -101,6 +101,7 @@ data class AutoConfig(
     val qhtMua: Boolean = false,
     val bangLbdt: Boolean = false,
     val bangPd: Boolean = false,
+    val idleCollapseSec: Int = IDLE_COLLAPSE_DEFAULT_SEC,
     val doiNguyenLieu: Set<String> = emptySet()
 ) {
     fun toJson(): JSONObject {
@@ -134,6 +135,7 @@ data class AutoConfig(
         o.put("qhtMua", qhtMua)
         o.put("bangLbdt", bangLbdt)
         o.put("bangPd", bangPd)
+        o.put("idleCollapseSec", normalizeIdleCollapseSec(idleCollapseSec))
 
         val arr = org.json.JSONArray()
         doiNguyenLieu.forEach { arr.put(it) }
@@ -162,6 +164,22 @@ data class AutoConfig(
 
         const val THAP_MODE_ORBIT = "ORBIT"
         const val THAP_MODE_NORMAL = "NORMAL"
+
+        const val IDLE_COLLAPSE_DEFAULT_SEC = 60
+        val IDLE_COLLAPSE_OPTIONS: List<Pair<Int, String>> = listOf(
+            0 to "Tắt",
+            30 to "30s",
+            60 to "1p",
+            120 to "2p",
+            300 to "5p"
+        )
+
+        fun normalizeIdleCollapseSec(raw: Int): Int {
+            return when (raw) {
+                0, 30, 60, 120, 300 -> raw
+                else -> IDLE_COLLAPSE_DEFAULT_SEC
+            }
+        }
 
         fun normalizeThapAfterMode(raw: String?): String {
             return when (raw?.trim()?.uppercase()) {
@@ -425,6 +443,7 @@ data class AutoConfig(
                 qhtMua = o.optBoolean("qhtMua", DEF.qhtMua),
                 bangLbdt = o.optBoolean("bangLbdt", DEF.bangLbdt),
                 bangPd = o.optBoolean("bangPd", DEF.bangPd),
+                idleCollapseSec = normalizeIdleCollapseSec(o.optInt("idleCollapseSec", DEF.idleCollapseSec)),
                 doiNguyenLieu = nguyenLieuSet
             )
         }
@@ -964,7 +983,7 @@ class GameAutoPilot(
 
   var DEF = { on: false, theGiaoDich: false, dt: true, ldtMua: true, k2k: 0, pd: true, st: true, lbMua: 0,
     knbMua: 0, knbGiu: 0, qua: true, evHb: false, evDhb: false, khan: true, ttl: true,
-    ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false };
+    ttlMua: false, tt2: true, tt2Mua: false, pb: true, afterDailyEnabled: false, afterDailyFarm: false, farmMap: '', thap: false, thapAfterMode: 'NORMAL', thapNeDon: false, thapNeDonStyle: 'AUTO', thapMainSkill: '', qht: false, qhtMua: false, idleCollapseSec: 60 };
 
   var A = {
     cfg: Object.assign({}, DEF, CFG0 || {}),
@@ -986,6 +1005,9 @@ class GameAutoPilot(
     pbStartedAt: 0,
     dtLastProgressAt: 0,
     dtLastToday: -1,
+    dtZeroConStreak: 0,
+    bossHkPrevMem: null,
+    lastGoodInfo: null,
     lastSweep10mAt: 0,
     knb0005Day: '',
     knbSyncUntil: 0,
@@ -1147,16 +1169,59 @@ class GameAutoPilot(
     publishLiveTelemetry(singleText);
   }
 
-  var evList = ['mousedown', 'keydown', 'wheel', 'touchstart', 'pointerdown'];
-  for (var ei = 0; ei < evList.length; ei++) {
+  function markUserInteraction(isDownState) {
+    A.userAt = Date.now();
+    A.staleModalSince = 0;
+    if (isDownState === true) window.__isUserTouching = true;
+    else if (isDownState === false) window.__isUserTouching = false;
+  }
+
+  var evDownList = ['mousedown', 'touchstart', 'pointerdown'];
+  for (var ed = 0; ed < evDownList.length; ed++) {
     (function (ev) {
       document.addEventListener(ev, function (e) {
         if (e && e.isTrusted) {
-          A.userAt = Date.now();
+          markUserInteraction(true);
           try { if (typeof pauseOrbitMovement === 'function') pauseOrbitMovement(); } catch (eP) {}
         }
       }, true);
-    })(evList[ei]);
+    })(evDownList[ed]);
+  }
+  var evUpList = ['mouseup', 'touchend', 'touchcancel', 'pointerup', 'pointercancel'];
+  for (var eu = 0; eu < evUpList.length; eu++) {
+    (function (ev) {
+      document.addEventListener(ev, function (e) {
+        if (e && e.isTrusted) {
+          markUserInteraction(false);
+        }
+      }, true);
+    })(evUpList[eu]);
+  }
+  var evActiveList = ['keydown', 'keyup', 'wheel', 'input', 'click'];
+  for (var ea = 0; ea < evActiveList.length; ea++) {
+    (function (ev) {
+      document.addEventListener(ev, function (e) {
+        if (e && e.isTrusted) {
+          markUserInteraction(null);
+          try { if (typeof pauseOrbitMovement === 'function') pauseOrbitMovement(); } catch (eP2) {}
+        }
+      }, true);
+    })(evActiveList[ea]);
+  }
+  var lastMoveTouchSyncAt = 0;
+  var evMoveList = ['mousemove', 'touchmove', 'pointermove', 'scroll'];
+  for (var em = 0; em < evMoveList.length; em++) {
+    (function (ev) {
+      document.addEventListener(ev, function (e) {
+        if (e && e.isTrusted) {
+          var nowMv = Date.now();
+          if (nowMv - lastMoveTouchSyncAt >= 250) {
+            lastMoveTouchSyncAt = nowMv;
+            markUserInteraction(null);
+          }
+        }
+      }, true);
+    })(evMoveList[em]);
   }
 
   window.addEventListener('message', function (e) {
@@ -1298,6 +1363,8 @@ class GameAutoPilot(
       A.cfg.thapNeDon = !!A.cfg.thapNeDon;
       A.cfg.thapNeDonStyle = normalizeOrbitStyleJs(A.cfg.thapNeDonStyle);
       A.cfg.thapMainSkill = String(A.cfg.thapMainSkill || '').trim();
+      var rawIdle = (c && typeof c.idleCollapseSec === 'number') ? (c.idleCollapseSec | 0) : (typeof A.cfg.idleCollapseSec === 'number' ? (A.cfg.idleCollapseSec | 0) : 60);
+      A.cfg.idleCollapseSec = (rawIdle === 0 || rawIdle === 30 || rawIdle === 60 || rawIdle === 120 || rawIdle === 300) ? rawIdle : 60;
     } catch (e) {}
     if (!imm && typeof t === 'number' && t > A.touchK) A.touchK = t;
     if (!A.cfg.on || A.cfg.thapAfterMode !== 'ORBIT' || (!A.cfg.thapNeDon && !(A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm))) {
@@ -1318,10 +1385,12 @@ class GameAutoPilot(
       A.saveTriggeredAt = nowCfg;
       A.saveGraceUntil = nowCfg + 18000;
       A.cfgSeq = (A.cfgSeq | 0) + 1;
-      note('[Auto ' + VER + '] Luu & quet ngay (ChiLT=' + (A.cfg.thapNeDon ? A.cfg.thapAfterMode : 'Tat') + ', LB=' + (A.cfg.bangLbdt ? 1 : 0) + ', PD=' + (A.cfg.bangPd ? 1 : 0) + ', SauHD=' + (!A.cfg.afterDailyEnabled ? 'Tat' : ((A.cfg.thap && !A.cfg.afterDailyFarm) ? ('LT:' + A.cfg.thapAfterMode) : ('LC:' + (A.cfg.farmMap || '1')))) + ', QHT=' + (A.cfg.qht ? 1 : 0) + ')');
+      note('[Auto ' + VER + '] Luu & quet ngay (ChiLT=' + (A.cfg.thapNeDon ? A.cfg.thapAfterMode : 'Tat') + ', LB=' + (A.cfg.bangLbdt ? 1 : 0) + ', PD=' + (A.cfg.bangPd ? 1 : 0) + ', SauHD=' + (!A.cfg.afterDailyEnabled ? 'Tat' : ((A.cfg.thap && !A.cfg.afterDailyFarm) ? ('LT:' + A.cfg.thapAfterMode) : ('LC:' + (A.cfg.farmMap || '1')))) + ', QHT=' + (A.cfg.qht ? 1 : 0) + ', ThuGon=' + (A.cfg.idleCollapseSec > 0 ? (A.cfg.idleCollapseSec + 's') : 'Tat') + ')');
       A.cool = {};
       A.lastMapSelected = '';
       A.pbOut = 0;
+      A.dtZeroConStreak = 0;
+      A.staleModalSince = 0;
       delete A.cool.bang_shop;
       delete A.cool.evHongBao;
       A.koWaitingRecovery = false;
@@ -1369,6 +1438,8 @@ class GameAutoPilot(
         localStorage.removeItem(keyName);
       }
       A.pbOut = 0;
+      A.dtZeroConStreak = 0;
+      A.dtQuestSince = 0;
       delete A.cool.bang_shop;
       delete A.cool.evHongBao;
       A.pbSeen = 0; A.gate = 0; A.cool = {};
@@ -1491,13 +1562,44 @@ class GameAutoPilot(
     return 'vlm_auto_bosshk_prev' + (who ? '_' + who : '');
   };
   var bossHkPrevGet = function () {
-    try { return localStorage.getItem(bossHkPrevKey()); } catch (e) { return null; }
+    var parseVal = function (raw) {
+      if (!raw) return null;
+      var s = String(raw).trim();
+      if (!s) return null;
+      if (s.charAt(0) === '{') {
+        try {
+          var o = JSON.parse(s);
+          if (o && o.m && (!o.at || (Date.now() - o.at) < 3 * 3600000)) return o;
+          return null;
+        } catch (e) { return null; }
+      }
+      return { m: s, slot: '', at: Date.now() };
+    };
+    if (A.bossHkPrevMem && A.bossHkPrevMem.m && (Date.now() - (A.bossHkPrevMem.at || 0)) < 3 * 3600000) {
+      return A.bossHkPrevMem;
+    }
+    try {
+      var v1 = parseVal(localStorage.getItem(bossHkPrevKey()));
+      if (v1) { A.bossHkPrevMem = v1; return v1; }
+      var v2 = parseVal(localStorage.getItem('vlm_auto_bosshk_prev'));
+      if (v2) { A.bossHkPrevMem = v2; return v2; }
+    } catch (e) {}
+    return null;
   };
-  var bossHkPrevSet = function (m) {
+  var bossHkPrevSet = function (m, slot) {
     try {
       var k = bossHkPrevKey();
-      if (m) localStorage.setItem(k, m);
-      else localStorage.removeItem(k);
+      if (m) {
+        var obj = { m: String(m), slot: String(slot || ''), at: Date.now() };
+        A.bossHkPrevMem = obj;
+        var js = JSON.stringify(obj);
+        localStorage.setItem(k, js);
+        localStorage.setItem('vlm_auto_bosshk_prev', js);
+      } else {
+        A.bossHkPrevMem = null;
+        localStorage.removeItem(k);
+        localStorage.removeItem('vlm_auto_bosshk_prev');
+      }
     } catch (e) {}
   };
 
@@ -1619,8 +1721,20 @@ class GameAutoPilot(
     return null;
   }
 
+  function getIdleCollapseMs() {
+    var sec = (A.cfg && typeof A.cfg.idleCollapseSec === 'number') ? (A.cfg.idleCollapseSec | 0) : 60;
+    if (sec <= 0) return 0;
+    if (sec < 15) sec = 15;
+    return sec * 1000;
+  }
+
   async function closeStaleModalIfNeeded() {
     try {
+      var idleMs = getIdleCollapseMs();
+      if (idleMs <= 0) {
+        A.staleModalSince = 0;
+        return false;
+      }
       var md = document.getElementById('modal');
       if (!md || md.classList.contains('hidden')) {
         A.staleModalSince = 0;
@@ -1634,7 +1748,7 @@ class GameAutoPilot(
         A.staleModalSince = 0;
         return false;
       }
-      if (isUserControlling(10000)) {
+      if (isUserControlling(Math.max(20000, idleMs))) {
         A.staleModalSince = 0;
         return false;
       }
@@ -1643,7 +1757,7 @@ class GameAutoPilot(
         A.staleModalSince = now;
         return false;
       }
-      if (now - A.staleModalSince >= 12000) {
+      if (now - A.staleModalSince >= Math.max(30000, idleMs)) {
         A.staleModalSince = 0;
         await closeModalCleanly(md);
         if (ready('stale_modal_note', 60000)) {
@@ -1655,13 +1769,13 @@ class GameAutoPilot(
     return false;
   }
 
-  var IDLE_COLLAPSE_MS = 12000;
-
   async function autoCollapseUiIfIdle() {
     try {
       if (!A.cfg.on) return false;
+      var idleMs = getIdleCollapseMs();
+      if (idleMs <= 0) return false;
       var nowCol = Date.now();
-      if (window.__isUserTouching || (nowCol - (A.userAt || 0)) < IDLE_COLLAPSE_MS || (nowCol - (A.touchK || 0)) < IDLE_COLLAPSE_MS) return false;
+      if (window.__isUserTouching || (nowCol - (A.userAt || 0)) < idleMs || (nowCol - (A.touchK || 0)) < idleMs) return false;
       var actEl = document.activeElement;
       if (actEl && (actEl.tagName === 'INPUT' || actEl.tagName === 'TEXTAREA' || actEl.isContentEditable)) return false;
       if (isModalLocked()) return false;
@@ -2165,6 +2279,7 @@ class GameAutoPilot(
         if (dm) i.mode = dm;
       }
       A.info = i;
+      A.lastGoodInfo = i;
       return i;
     }
     A.infoFailStreak = (A.infoFailStreak | 0) + 1;
@@ -6016,34 +6131,50 @@ class GameAutoPilot(
     var inTowerRightNow = !!(I.tower || (A.st && A.st.noi === 'thap') || isInTowerNow());
     updateTowerTelemetry(now, I, inTowerRightNow);
 
-    // 1. Theo dõi tiến triển Dã Tẩu (chống kẹt 30p) & Phó Bản (chống kẹt 3h + nhận diện hết lượt nhanh 15s)
+    // 1. Theo dõi tiến triển Dã Tẩu (chống kẹt thật sự) & Phó Bản (chống kẹt 3h + nhận diện hết lượt nhanh 15s)
+    var isRealInfo = !!(I && I.ok && !I._fallback);
     var dtToday = (t.today | 0);
-    if (dtToday !== A.dtLastToday) {
-      A.dtLastToday = dtToday;
-      A.dtLastProgressAt = now;
-    } else if (!A.dtLastProgressAt) {
-      A.dtLastProgressAt = now;
+    var dtMax = (t.max | 0) > 0 ? (t.max | 0) : 200;
+    var dtProgressed = isRealInfo && (dtToday !== A.dtLastToday);
+    var ldtIncreased = isRealInfo && ((I.ldt | 0) > (A.dtLastLdt | 0));
+    if (isRealInfo) {
+      if (dtProgressed || !A.dtLastProgressAt) {
+        A.dtLastToday = dtToday;
+        A.dtLastProgressAt = now;
+      }
+      if (dtProgressed || ldtIncreased) {
+        delete A.cool.dt_stall_skip;
+        A.dtQuestSince = 0;
+        A.dtZeroConStreak = 0;
+      }
+      A.dtLastLdt = (I.ldt | 0);
     }
     var stFresh = !!(A.st && (now - A.stT < 20000));
-    var dtRemZero = (typeof t.con === 'number' && t.con <= 0);
-    var dtDoneByApi = !!(t.du || dtRemZero || (dtToday >= ((t.max | 0) > 0 ? (t.max | 0) : 200) && ((I.ldt | 0) <= 0 || dtRemZero)));
-    if (dtToday !== A.dtLastToday || (I.ldt | 0) > (A.dtLastLdt | 0)) {
-      delete A.cool.dt_stall_skip;
-      A.dtQuestSince = 0;
+    var rawDtRemZero = isRealInfo && (typeof t.con === 'number' && t.con <= 0);
+    if (isRealInfo) {
+      if (t.du || (dtToday >= dtMax && (I.ldt | 0) <= 0)) {
+        A.dtZeroConStreak = 2;
+      } else if (rawDtRemZero) {
+        A.dtZeroConStreak = Math.min(2, (A.dtZeroConStreak | 0) + 1);
+      } else {
+        A.dtZeroConStreak = 0;
+      }
     }
-    A.dtLastLdt = (I.ldt | 0);
-    if (A.cfg.dt && !dtDoneByApi && mode === 'quest' && !I.sat && !I.dg && !I.dead) {
+    var dtConfirmedZero = !!(t.du || (dtToday >= dtMax && ((I.ldt | 0) <= 0 || rawDtRemZero)) || (rawDtRemZero && (A.dtZeroConStreak | 0) >= 2));
+    var dtDoneByApi = isRealInfo && !!(t.du || dtConfirmedZero);
+    if (isRealInfo && A.cfg.dt && !dtDoneByApi && mode === 'quest' && !I.sat && !I.dg && !I.dead && !isUserControlling(5000)) {
       var noMoreLdt = ((I.ldt | 0) <= 0) && (!A.cfg.ldtMua || dayGet('ldtMuaDone') > 0 || ((I.ldtMax | 0) > 0 && (I.ldtMua | 0) >= (I.ldtMax | 0)));
-      var dtStallLim = noMoreLdt ? (3 * 60000) : (6 * 60000);
+      var dtStallLim = noMoreLdt ? (12 * 60000) : (18 * 60000);
       if (!A.dtQuestSince) A.dtQuestSince = now;
       else if (now - A.dtQuestSince > dtStallLim) {
         A.cool.dt_stall_skip = now + 20 * 60000;
         A.dtQuestSince = 0;
         note('Da Tau khong tien trien qua ' + Math.round(dtStallLim / 60000) + 'p (LBDT=' + (I.ldt | 0) + ') -> tam bo qua 20p de chuyen tiep hoat dong');
       }
-    } else {
+    } else if (isRealInfo) {
       A.dtQuestSince = 0;
-    }    var dtStalled30m = !!(A.cfg.dt && !dtDoneByApi && ((A.dtLastProgressAt > 0 && (now - A.dtLastProgressAt > 30 * 60000)) || (A.cool.dt_stall_skip && now < A.cool.dt_stall_skip)));
+    }
+    var dtStalled30m = !!(A.cfg.dt && !dtDoneByApi && ((A.dtLastProgressAt > 0 && (now - A.dtLastProgressAt > 30 * 60000)) || (A.cool.dt_stall_skip && now < A.cool.dt_stall_skip)));
 
     var inPbNow = !!(I.dg || (stFresh && A.st.noi === 'phoban') || mode === 'dg');
     if (inPbNow && !pbXong()) {
@@ -6228,11 +6359,19 @@ class GameAutoPilot(
       };
 
       var verifySwitched = async function () {
-        var domM = readDomModeFallback();
-        if (targetMode === 'tower') return !!(domM === 'tower' || isInTowerNow());
-        if (domM) return domM === targetMode;
-        var Icheck = await info();
-        return !!(Icheck && Icheck.mode === targetMode);
+        for (var vi = 0; vi < 6; vi++) {
+          var domM = readDomModeFallback();
+          if (targetMode === 'tower') {
+            if (domM === 'tower' || isInTowerNow()) return true;
+          } else if (domM) {
+            if (domM === targetMode) return true;
+          } else {
+            var Icheck = await info();
+            if (Icheck && Icheck.mode === targetMode) return true;
+          }
+          await sleep(150);
+        }
+        return false;
       };
 
       stealthObj().enter();
@@ -6309,68 +6448,6 @@ class GameAutoPilot(
       }
       return false;
     }
-    // 3. UU TIEN KHUNG GIO: 4 moc Boss Hoang Kim (12:00, 15:30, 19:30, 22:00)
-    var activeBossSlot = getActiveBossHkSlot();
-    var savedBossPrev = bossHkPrevGet();
-    if (activeBossSlot) {
-      if (!savedBossPrev && mode && mode !== 'farm') {
-        bossHkPrevSet(mode);
-      }
-      if (mode !== 'farm') {
-        if (I.dead || isUserControlling(3500) || !ready('mode_bosshk', 6000)) return;
-        if (await switchMode('farm')) {
-          note('👹 Đến giờ Boss Hoàng Kim → chuyển Luyện Công đánh Boss');
-        }
-      } else {
-        ensureGameAutoOn(false);
-      }
-      return;
-    } else if (savedBossPrev) {
-      if (forceOnlyTower) {
-        bossHkPrevSet(null);
-      } else if (!I.dead && !isUserControlling(3500) && ready('mode_bosshk_restore', 6000)) {
-        if (mode !== savedBossPrev) {
-          if (await switchMode(savedBossPrev)) {
-            bossHkPrevSet(null);
-            note('✅ Xong khung giờ Boss Hoàng Kim → trở về ' + (MODE_VI[savedBossPrev] || savedBossPrev));
-          }
-        } else {
-          bossHkPrevSet(null);
-        }
-        return;
-      } else {
-        return;
-      }
-    }
-
-    // 4. Bộ quét việc sót 10 phút/lần: rà soát lại Dã Tẩu, Phó Bản và KNB
-    if (now - (A.lastSweep10mAt || 0) >= 10 * 60000) {
-      A.lastSweep10mAt = now;
-      var knbCap = A.cfg.knbMua | 0;
-      if (knbCap > 0 && demKnb() < Math.min(knbCap, KNB_NGAY) && !I.dg && !I.tower && !I.sat && !I.dead) {
-        delete A.cool.knb;
-        note('quét 10p: kiểm tra mua KNB (' + demKnb() + '/' + Math.min(knbCap, KNB_NGAY) + ')');
-        await muaKnb(I);
-      }
-      if (!forceOnlyTower) {
-        var hasMissedDt = !!(A.cfg.dt && lv >= 20 && !t.du && !dtStalled30m && ((t.today | 0) < (t.max | 0) || ((I.ldt | 0) > 0 && (t.con | 0) > 0)));
-        var hasMissedPb = !!(A.cfg.pb && !pbXong() && !pbOver3h);
-        if ((hasMissedDt || hasMissedPb) && (mode === 'tower' || mode === 'farm')) {
-          note('quét 10p: phát hiện còn lượt ' + (hasMissedDt ? 'Dã Tẩu' : 'Phó Bản') + ' → ưu tiên xử lý');
-        }
-      }
-    }
-
-    // 5. Máy trạng thái kịch bản theo lượt hoạt động:
-    //    (1) Nhiệm vụ (Dã Tẩu / Sát Thủ / Phong Lăng Độ) -> 'quest'
-    //    (2) Phó Bản -> 'dg'
-    //    (3) Ưu tiên hành động khi hết lượt -> 'farm' (+ Chọn map) hoặc 'tower' (Xa em ra / Bình thường)
-    var justSaved = !!(A.saveGraceUntil && now < A.saveGraceUntil);
-    var dtMax = (t.max | 0) > 0 ? (t.max | 0) : 200;
-    var hasDtInfo = !!(I && I.ok && !I._fallback && I.dt);
-    var dtCon = hasDtInfo && A.cfg.dt && lv >= 20 && !dtDoneByApi && !dtStalled30m &&
-      ((t.today | 0) < dtMax || ((I.ldt | 0) > 0 && (t.con | 0) > 0));
-
     var stHetApi = !!(I.stDu || I.satDu ||
       (typeof I.stCon === 'number' && I.stCon <= 0) ||
       (typeof I.satCon === 'number' && I.satCon <= 0));
@@ -6379,6 +6456,9 @@ class GameAutoPilot(
       A.stIdleSince = 0;
     }
     A.stLastLb = (I.lb | 0);
+    var hasDtInfo = !!(I && I.ok && !I._fallback && I.dt);
+    var dtCon = hasDtInfo && A.cfg.dt && lv >= 20 && !dtDoneByApi && !dtStalled30m &&
+      ((dtToday < dtMax) || ((I.ldt | 0) > 0 && ((typeof t.con !== 'number') || t.con > 0 || (A.dtZeroConStreak | 0) < 2)));
     if (A.cfg.st && lv >= 20 && (I.lb | 0) > 0 && !stXong() && !dtCon && mode === 'quest' && !I.sat && !I.dg && !I.dead) {
       if (!A.stIdleSince) A.stIdleSince = now;
       else if (now - A.stIdleSince > 45000) {
@@ -6408,10 +6488,103 @@ class GameAutoPilot(
     var pbCon = A.cfg.pb && !pbXong() && !pbOver3h;
     inTowerRightNow = isInTowerNow();
 
-    var dailyDone = !dtCon && !stCon && !pldCon && !pbCon;
+    // Khi info() tam mat ket noi (fallback) va dang o Che do Nhiệm Vụ / Phó Bản hoặc Dã Tẩu chưa xong:
+    // TUYỆT ĐỐI không phán bừa dailyDone=true để nhảy nhầm vào Leo Tháp rồi lại nhảy ra.
+    var fallbackHoldDaily = !!(I._fallback && !forceOnlyTower && (mode === 'quest' || mode === 'dg' || A.cfg.dt || A.cfg.pb));
+    var dailyDone = !fallbackHoldDaily && !dtCon && !stCon && !pldCon && !pbCon;
     var afterTowerActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && A.cfg.thap && !A.cfg.afterDailyFarm) && dailyDone;
     var afterFarmActive = !forceOnlyTower && !!(A.cfg.afterDailyEnabled && !afterTowerActive && (A.cfg.afterDailyFarm || A.cfg.farmMap)) && dailyDone;
     var towerModeLabel = (A.cfg.thapAfterMode === 'ORBIT') ? 'Xa em ra' : 'Binh thuong';
+
+    // 3. UU TIEN KHUNG GIO: 4 moc Boss Hoang Kim (12:00, 15:30, 19:30, 22:00)
+    var activeBossSlot = getActiveBossHkSlot();
+    var savedBossPrev = bossHkPrevGet();
+    var effectiveMode = inTowerRightNow ? 'tower' : (inPbNow ? 'dg' : mode);
+    if (activeBossSlot) {
+      if (!savedBossPrev) {
+        var prevToSave = forceOnlyTower
+          ? 'tower'
+          : ((effectiveMode && effectiveMode !== 'farm')
+              ? effectiveMode
+              : (afterTowerActive ? 'tower' : ''));
+        if (prevToSave) {
+          bossHkPrevSet(prevToSave, activeBossSlot);
+          savedBossPrev = bossHkPrevGet();
+        }
+      }
+      if (effectiveMode !== 'farm' || inTowerRightNow || inPbNow) {
+        if (I.dead || isUserControlling(3500) || !ready('mode_bosshk', 6000)) return;
+        if (await switchMode('farm')) {
+          note('👹 Đến giờ Boss Hoàng Kim → chuyển Luyện Công đánh Boss');
+        }
+      } else {
+        ensureGameAutoOn(false);
+      }
+      return;
+    } else if (savedBossPrev && savedBossPrev.m) {
+      if (I.dead) return;
+      var restoreTarget = forceOnlyTower ? 'tower' : savedBossPrev.m;
+      if (restoreTarget === 'dg' && !pbCon) {
+        restoreTarget = afterTowerActive ? 'tower' : (afterFarmActive ? 'farm' : '');
+      } else if (restoreTarget === 'quest' && !fallbackHoldDaily && !dtCon && !stCon && !pldCon) {
+        restoreTarget = pbCon ? 'dg' : (afterTowerActive ? 'tower' : (afterFarmActive ? 'farm' : ''));
+      }
+      if (!restoreTarget || restoreTarget === 'farm') {
+        bossHkPrevSet(null);
+      } else if (restoreTarget === 'tower') {
+        if (inTowerRightNow || domMode === 'tower') {
+          bossHkPrevSet(null);
+          ensureGameAutoOn(false);
+          return;
+        }
+        if (!isUserControlling(3500) && ready('mode_bosshk_restore', 6000)) {
+          if (await switchMode('tower')) {
+            bossHkPrevSet(null);
+            note('✅ Xong khung giờ Boss Hoàng Kim → trở về Leo Tháp');
+          }
+        }
+        return;
+      } else {
+        if (mode === restoreTarget) {
+          bossHkPrevSet(null);
+          ensureGameAutoOn(false);
+          return;
+        }
+        if (!isUserControlling(3500) && ready('mode_bosshk_restore', 6000)) {
+          if (await switchMode(restoreTarget)) {
+            bossHkPrevSet(null);
+            note('✅ Xong khung giờ Boss Hoàng Kim → trở về ' + (MODE_VI[restoreTarget] || restoreTarget));
+          }
+        }
+        return;
+      }
+    }
+
+    if (fallbackHoldDaily) return;
+
+    // 4. Bộ quét việc sót 10 phút/lần: rà soát lại Dã Tẩu, Phó Bản và KNB
+    if (now - (A.lastSweep10mAt || 0) >= 10 * 60000) {
+      A.lastSweep10mAt = now;
+      var knbCap = A.cfg.knbMua | 0;
+      if (knbCap > 0 && demKnb() < Math.min(knbCap, KNB_NGAY) && !I.dg && !I.tower && !I.sat && !I.dead) {
+        delete A.cool.knb;
+        note('quét 10p: kiểm tra mua KNB (' + demKnb() + '/' + Math.min(knbCap, KNB_NGAY) + ')');
+        await muaKnb(I);
+      }
+      if (!forceOnlyTower) {
+        var hasMissedDt = !!(A.cfg.dt && lv >= 20 && !t.du && !dtStalled30m && ((t.today | 0) < (t.max | 0) || ((I.ldt | 0) > 0 && (t.con | 0) > 0)));
+        var hasMissedPb = !!(A.cfg.pb && !pbXong() && !pbOver3h);
+        if ((hasMissedDt || hasMissedPb) && (mode === 'tower' || mode === 'farm')) {
+          note('quét 10p: phát hiện còn lượt ' + (hasMissedDt ? 'Dã Tẩu' : 'Phó Bản') + ' → ưu tiên xử lý');
+        }
+      }
+    }
+
+    // 5. Máy trạng thái kịch bản theo lượt hoạt động:
+    //    (1) Nhiệm vụ (Dã Tẩu / Sát Thủ / Phong Lăng Độ) -> 'quest'
+    //    (2) Phó Bản -> 'dg'
+    //    (3) Ưu tiên hành động khi hết lượt -> 'farm' (+ Chọn map) hoặc 'tower' (Xa em ra / Bình thường)
+    var justSaved = !!(A.saveGraceUntil && now < A.saveGraceUntil);
 
     if (forceOnlyTower && justSaved && ready('only_tower_note', 8000)) {
       var rOnly = resolveOrbitStyle();
@@ -6778,13 +6951,14 @@ class GameAutoPilot(
         syncDailyDoneFlags(Iafter);
         var dtA = Iafter.dt || {};
         var lvA = (Iafter.lvl | 0) > 0 ? (Iafter.lvl | 0) : 100;
-        var dtRemZeroA = (typeof dtA.con === 'number' && dtA.con <= 0);
+        var dtRemZeroA = (!Iafter._fallback && typeof dtA.con === 'number' && dtA.con <= 0 && (A.dtZeroConStreak | 0) >= 2);
         var dtSkipA = !!(A.cool.dt_stall_skip && Date.now() < A.cool.dt_stall_skip);
-        var dtDoneA = dtSkipA || dtRemZeroA || !(A.cfg.dt && lvA >= 20 && !dtA.du && !Iafter._fallback && ((dtA.today | 0) < ((dtA.max | 0) > 0 ? (dtA.max | 0) : 200) || ((Iafter.ldt | 0) > 0 && (dtA.con | 0) > 0)));
+        var dtDoneA = dtSkipA || dtRemZeroA || (!Iafter._fallback && !(A.cfg.dt && lvA >= 20 && !dtA.du && ((dtA.today | 0) < ((dtA.max | 0) > 0 ? (dtA.max | 0) : 200) || ((Iafter.ldt | 0) > 0 && (dtA.con | 0) > 0))));
         var stDoneA = stXong() || !(A.cfg.st && lvA >= 20 && (Iafter.lb | 0) > 0);
         var pbDoneA = !(A.cfg.pb && !pbXong());
         var curM = readDomModeFallback() || Iafter.mode || 'farm';
-        if (!A.cfg.thapNeDon && A.cfg.afterDailyEnabled && A.cfg.afterDailyFarm && !A.cfg.thap &&
+        if (!Iafter._fallback && !getActiveBossHkSlot() && !bossHkPrevGet() &&
+            !A.cfg.thapNeDon && A.cfg.afterDailyEnabled && A.cfg.afterDailyFarm && !A.cfg.thap &&
             A.cfg.farmMap && dtDoneA && stDoneA && pbDoneA &&
             curM === 'farm' && !Iafter.dg && !Iafter.tower && !Iafter.sat && !Iafter.dead && !isInTowerNow() &&
             !isAlreadyOnTrainingMap(Iafter, A.cfg.farmMap)) {
@@ -8242,6 +8416,7 @@ class GameAutoPilot(
   window.__vlmAuto = {
     ver: VER,
     setCfg: setCfg,
+    touch: markUserInteraction,
     resetDay: resetDay,
     onEnteredGame: onEnteredGame,
     onMidnight000000: onMidnight000000,

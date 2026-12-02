@@ -381,4 +381,38 @@ class AutoPilotAndOptTest {
         assertTrue(gcScript.contains("items.length > 12"))
         assertTrue(gcScript.contains("const maxFloating = 4;"))
     }
+
+    @Test
+    fun idleCollapseBossHkRestoreAndDaTauStability_configuredProperly() {
+        assertEquals(60, AutoConfig().idleCollapseSec)
+        assertEquals(0, AutoConfig.normalizeIdleCollapseSec(0))
+        assertEquals(30, AutoConfig.normalizeIdleCollapseSec(30))
+        assertEquals(60, AutoConfig.normalizeIdleCollapseSec(60))
+        assertEquals(120, AutoConfig.normalizeIdleCollapseSec(120))
+        assertEquals(300, AutoConfig.normalizeIdleCollapseSec(300))
+        assertEquals(60, AutoConfig.normalizeIdleCollapseSec(999))
+
+        val cfg = AutoConfig(idleCollapseSec = 120)
+        assertEquals(120, cfg.idleCollapseSec)
+
+        val pilot = GameAutoPilot(
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            tabCount = { 1 },
+            initialConfigJsonForTab = { null },
+            webViewAt = { null },
+            isTabActive = { false },
+            isSystemRunning = { true }
+        )
+        val script = pilot.buildAutoScript(
+            tabIndex = 0,
+            cfgJson = """{"on":true,"dt":true,"pb":true,"afterDailyEnabled":true,"thap":true,"idleCollapseSec":120}""",
+            touchMs = System.currentTimeMillis(),
+            immediate = true
+        )
+        assertTrue(script.contains("getIdleCollapseMs"))
+        assertTrue(script.contains("touch: markUserInteraction"))
+        assertTrue(script.contains("fallbackHoldDaily"))
+        assertTrue(script.contains("dtZeroConStreak"))
+        assertTrue(script.contains("bossHkPrevSet(prevToSave, activeBossSlot)"))
+    }
 }

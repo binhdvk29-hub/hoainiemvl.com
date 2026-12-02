@@ -40,10 +40,29 @@ import java.util.UUID
 class KeepAliveWebView(context: Context) : WebView(context) {
     var keepAliveInBackground: Boolean = false
     var lastTouchTimeMs: Long = 0L
+    private var lastTouchSyncMs: Long = 0L
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
         if (ev != null) {
-            lastTouchTimeMs = System.currentTimeMillis()
+            val now = System.currentTimeMillis()
+            lastTouchTimeMs = now
+            val act = ev.actionMasked
+            val isDown = (act == android.view.MotionEvent.ACTION_DOWN ||
+                act == android.view.MotionEvent.ACTION_POINTER_DOWN ||
+                act == android.view.MotionEvent.ACTION_MOVE)
+            val isUp = (act == android.view.MotionEvent.ACTION_UP ||
+                act == android.view.MotionEvent.ACTION_POINTER_UP ||
+                act == android.view.MotionEvent.ACTION_CANCEL)
+            if (isUp || act == android.view.MotionEvent.ACTION_DOWN || now - lastTouchSyncMs >= 450L) {
+                lastTouchSyncMs = now
+                val touchingArg = if (isUp) "false" else if (isDown) "true" else "null"
+                runCatching {
+                    evaluateJavascript(
+                        "(function(){try{var a=window.__vlmAuto;if(a&&a.touch)a.touch($touchingArg);}catch(e){}})();",
+                        null
+                    )
+                }
+            }
         }
         return super.dispatchTouchEvent(ev)
     }
